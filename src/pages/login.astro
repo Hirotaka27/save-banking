@@ -1,0 +1,33 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getAdminSession } from '../lib/auth';
+import { adminCount } from '../lib/auth';
+
+const session = await getAdminSession(Astro.request);
+if (session?.session.full) return Astro.redirect('/');
+if (session && !session.session.full) return Astro.redirect('/setup-mfa');
+const noAdmin = (await adminCount()) === 0;
+const error = Astro.url.searchParams.get('error');
+---
+
+<Layout title="Login Admin">
+  <div class="narrow">
+    <div class="card">
+      <h1>Login Admin</h1>
+      {error && <p class="alert error">{error}</p>}
+      <form method="post" action="/api/admin/login">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" />
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" />
+        <label for="code">Kode MFA / Backup code</label>
+        <input id="code" name="code" inputmode="text" autocomplete="one-time-code" maxlength="40" />
+        <p class="muted" style="margin-top:-0.4rem">Wajib diisi jika MFA sudah aktif.</p>
+        <button class="btn" type="submit">Login</button>
+      </form>
+      {noAdmin && (
+        <p class="muted" style="margin-top:1rem">Belum ada admin. <a href="/setup">Setup admin pertama</a>.</p>
+      )}
+    </div>
+  </div>
+</Layout>

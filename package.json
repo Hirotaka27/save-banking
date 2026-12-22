@@ -9,9 +9,15 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "db:init": "node scripts/db-init.mjs"
   },
   "dependencies": {
-    "astro": "^7.5.2"
+    "@astrojs/vercel": "^12.0.3",
+    "@libsql/client": "^0.18.0",
+    "@node-rs/argon2": "^2.2.2",
+    "astro": "^7.5.2",
+    "otplib": "^13.6.0",
+    "zod": "^4.6.7"
   }
 }

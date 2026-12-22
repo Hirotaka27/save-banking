@@ -1,0 +1,41 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { decryptSecret, getAdminSession, mfaUri } from '../lib/auth';
+
+const session = await getAdminSession(Astro.request);
+if (!session) return Astro.redirect('/login');
+if (session.session.full) return Astro.redirect('/');
+const { admin } = session;
+if (admin.mfa_enabled) return Astro.redirect('/');
+const error = Astro.url.searchParams.get('error');
+let setupError = '';
+let secret = '';
+let uri = '';
+try {
+  secret = decryptSecret(admin.mfa_secret_enc || '');
+  uri = mfaUri(admin.email, secret);
+} catch {
+  setupError = 'Secret MFA tidak dapat dibaca. Periksa konfigurasi kunci enkripsi server.';
+}
+---
+
+<Layout title="Setup MFA">
+  <div class="narrow">
+    <div class="card">
+      <h1>Aktifkan MFA (TOTP)</h1>
+      {error && <p class="alert error">{error}</p>}
+      {setupError && <p class="alert error">{setupError}</p>}
+      <p>Tambahkan akun di aplikasi authenticator (Google Authenticator, Aegis, 1Password, dll):</p>
+      <p class="muted">Secret (base32):</p>
+      <div class="secret">{secret || '-'}</div>
+      <p class="muted" style="margin-top:0.75rem">Atau gunakan otpauth URI:</p>
+      <div class="secret">{uri || '-'}</div>
+      <form method="post" action="/api/admin/mfa/enable" style="margin-top:1rem">
+        <input type="hidden" name="csrf" value={session.session.csrf_token} />
+        <label for="code">Kode 6 digit dari authenticator</label>
+        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
+        <button class="btn" type="submit">Verifikasi &amp; Aktifkan MFA</button>
+      </form>
+    </div>
+  </div>
+</Layout>

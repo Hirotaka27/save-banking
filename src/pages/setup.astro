@@ -1,0 +1,28 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { adminCount } from '../lib/auth';
+
+if ((await adminCount()) > 0) return Astro.redirect('/login');
+const error = Astro.url.searchParams.get('error');
+---
+
+<Layout title="Setup Admin">
+  <div class="narrow">
+    <div class="card">
+      <h1>Setup Admin Pertama</h1>
+      {error && <p class="alert error">{error}</p>}
+      <p class="muted">
+        Masukkan <code>ADMIN_SETUP_TOKEN</code> dari environment server. Setelah admin dibuat, MFA (TOTP) wajib diaktifkan.
+      </p>
+      <form method="post" action="/api/admin/setup">
+        <label for="setup_token">Setup token</label>
+        <input id="setup_token" name="setup_token" type="password" autocomplete="off" required />
+        <label for="email">Email admin</label>
+        <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" />
+        <label for="password">Password (min. 12 karakter)</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128" />
+        <button class="btn" type="submit">Buat Admin</button>
+      </form>
+    </div>
+  </div>
+</Layout>
