@@ -1,0 +1,204 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getAdminSession } from '../lib/auth';
+import { all } from '../lib/db';
+import { formatDate } from '../lib/format';
+
+const session = await getAdminSession(Astro.request);
+if (!session) return Astro.redirect('/login');
+if (!session.session.full) return Astro.redirect('/setup-mfa');
+const { admin } = session;
+
+const error = Astro.url.searchParams.get('error');
+const ok = Astro.url.searchParams.get('ok');
+
+const rows = await all<{
+  id: string;
+  device_id: string;
+  device_name: string;
+  owner_label: string | null;
+  reason: string;
+  status: string;
+  scope: string | null;
+  duration_minutes: number | null;
+  expires_at: number | null;
+  consumed_at: number | null;
+  decided_by_email: string | null;
+  decided_at: number | null;
+  created_at: number;
+}>(
+  `SELECT o.*, d.name AS device_name, d.owner_label, a.email AS decided_by_email
+   FROM override_requests o
+   JOIN devices d ON d.id = o.device_id
+   LEFT JOIN admins a ON a.id = o.decided_by
+   ORDER BY CASE WHEN o.status = 'pending' THEN 0 ELSE 1 END, o.created_at DESC
+   LIMIT 300`,
+);
+const pending = rows.filter((r) => r.status === 'pending');
+const history = rows.filter((r) => r.status !== 'pending');
+const approvedCount = rows.filter((r) => r.status === 'approved').length;
+const rejectedCount = rows.filter((r) => r.status === 'rejected').length;
+
+const okMessage: Record<string, string> = {
+  override_approve: 'Permintaan izin disetujui.',
+  override_reject: 'Permintaan izin ditolak.',
+};
+const okText = ok ? okMessage[ok] || 'Berhasil diproses.' : '';
+---
+
+<Layout title="Permintaan Izin" email={admin.email} csrf={session.session.csrf_token} pending={pending.length}>
+  <div class="page-head">
+    <div>
+      <h1>Permintaan Izin</h1>
+      <p>Tinjau permintaan unlock dari pengguna saat mereka mencapai batas harian. Setujui untuk jangka waktu tertentu atau satu transaksi.</p>
+    </div>
+    <div class="actions">
+      <a class="btn ghost" href="/devices">Kelola Perangkat</a>
+    </div>
+  </div>
+
+  {error && <p class="alert error">{error}</p>}
+  {okText && <p class="alert ok">{okText}</p>}
+
+  <section class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="stat-card orange">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M19 4l2 2"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Menunggu ditinjau</div>
+        <div class="stat-value">{pending.length}</div>
+        <div class="stat-hint">Perlu keputusan admin</div>
+      </div>
+    </div>
+    <div class="stat-card green">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Disetujui</div>
+        <div class="stat-value">{approvedCount}</div>
+        <div class="stat-hint">Total izin diberikan</div>
+      </div>
+    </div>
+    <div class="stat-card navy">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Ditolak</div>
+        <div class="stat-value">{rejectedCount}</div>
+        <div class="stat-hint">Total izin ditolak</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Menunggu Persetujuan ({pending.length})</h2>
+        <p>Setujui dengan durasi menit atau izin satu transaksi saja.</p>
+      </div>
+    </div>
+    {pending.length === 0 ? (
+      <div class="empty">
+        <strong>Tidak ada permintaan menunggu</strong>
+        Permintaan baru dari pengguna akan muncul di sini.
+      </div>
+    ) : (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Pengguna / Perangkat</th>
+              <th>Alasan</th>
+              <th>Waktu</th>
+              <th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {pending.map((r) => (
+              <tr id={`req-${r.id}`}>
+                <td>
+                  <div class="cell-main"><a href={`/devices/${r.device_id}`}>{r.device_name}</a></div>
+                  <div class="cell-sub">{r.owner_label || '-'}</div>
+                </td>
+                <td>{r.reason}</td>
+                <td class="muted nowrap">{formatDate(r.created_at)}</td>
+                <td>
+                  <form method="post" action={`/api/admin/overrides/${r.id}`} class="actions">
+                    <input type="hidden" name="csrf" value={session.session.csrf_token} />
+                    <input type="hidden" name="return_to" value="/requests" />
+                    <select name="scope" class="input-sm" style="width:auto;margin:0">
+                      <option value="timed_unlock">Timed unlock</option>
+                      <option value="one_transaction">1 transaksi</option>
+                    </select>
+                    <input name="duration_minutes" type="number" min="1" max="1440" value="30" class="input-sm" style="width:5.2rem;margin:0" title="Durasi (menit) untuk timed unlock" />
+                    <button class="btn small" type="submit" name="action" value="approve">Approve</button>
+                    <button class="btn small danger" type="submit" name="action" value="reject">Reject</button>
+                  </form>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Riwayat Keputusan</h2>
+        <p>Semua permintaan yang sudah diproses sebelumnya.</p>
+      </div>
+    </div>
+    {history.length === 0 ? (
+      <div class="empty">
+        <strong>Belum ada riwayat</strong>
+        Keputusan approve atau reject akan tercatat di sini.
+      </div>
+    ) : (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Pengguna / Perangkat</th>
+              <th>Alasan</th>
+              <th>Status</th>
+              <th>Detail</th>
+              <th>Diputuskan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {history.map((o) => (
+              <tr>
+                <td>
+                  <div class="cell-main"><a href={`/devices/${o.device_id}`}>{o.device_name}</a></div>
+                  <div class="cell-sub">{o.owner_label || '-'}</div>
+                </td>
+                <td>{o.reason}</td>
+                <td>
+                  <span class={`badge ${o.status === 'approved' ? 'approved' : o.status === 'rejected' ? 'rejected' : 'muted'}`}>{o.status}</span>
+                </td>
+                <td class="muted">
+                  {o.status === 'approved' && (
+                    <>
+                      {o.scope === 'one_transaction' ? '1 transaksi' : `${o.duration_minutes} menit`}
+                      {o.expires_at ? `, s/d ${formatDate(o.expires_at)}` : ''}
+                      {o.consumed_at ? `, dipakai ${formatDate(o.consumed_at)}` : ''}
+                    </>
+                  )}
+                </td>
+                <td class="muted">
+                  {o.decided_by_email || '-'}
+                  {o.decided_at ? <div class="cell-sub">{formatDate(o.decided_at)}</div> : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+</Layout>

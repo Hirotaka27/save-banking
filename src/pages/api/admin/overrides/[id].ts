@@ -12,9 +12,14 @@ export const POST: APIRoute = async ({ params, request }) => {
     assertCsrf(session, request, body.csrf);
     const id = params.id || '';
     const override = await one<OverrideRow>('SELECT * FROM override_requests WHERE id = ?', [id]);
+    const returnTo = body.return_to === '/requests' || body.return_to === '/' ? body.return_to : null;
+    const back = (key: 'ok' | 'error', value: string) => {
+      if (returnTo) return redirect(`${returnTo}?${key}=${encodeURIComponent(value)}`);
+      return redirect(`/devices/${override?.device_id ?? ''}?${key}=${encodeURIComponent(value)}`);
+    };
     if (!override) return redirect('/?error=' + encodeURIComponent('Request tidak ditemukan.'));
     if (override.status !== 'pending') {
-      return redirect(`/devices/${override.device_id}?error=` + encodeURIComponent('Request sudah diproses.'));
+      return back('error', 'Request sudah diproses.');
     }
 
     const now = nowMs();
@@ -25,11 +30,11 @@ export const POST: APIRoute = async ({ params, request }) => {
         [admin.id, now, id],
       );
       await audit('admin', admin.id, 'override_reject', 'override_request', id, { device_id: override.device_id });
-      return redirect(`/devices/${override.device_id}?ok=override_reject`);
+      return back('ok', 'override_reject');
     }
 
     if (action !== 'approve') {
-      return redirect(`/devices/${override.device_id}?error=` + encodeURIComponent('Aksi tidak dikenal.'));
+      return back('error', 'Aksi tidak dikenal.');
     }
 
     const scope = body.scope === 'one_transaction' ? 'one_transaction' : 'timed_unlock';
@@ -38,7 +43,7 @@ export const POST: APIRoute = async ({ params, request }) => {
     if (scope === 'timed_unlock') {
       const d = Number(body.duration_minutes ?? '30');
       if (!Number.isInteger(d) || d < 1 || d > 1440) {
-        return redirect(`/devices/${override.device_id}?error=` + encodeURIComponent('Durasi harus 1-1440 menit.'));
+        return back('error', 'Durasi harus 1-1440 menit.');
       }
       durationMinutes = d;
       expiresAt = now + d * 60_000;
@@ -57,7 +62,7 @@ export const POST: APIRoute = async ({ params, request }) => {
       scope,
       duration_minutes: durationMinutes,
     });
-    return redirect(`/devices/${override.device_id}?ok=override_approve`);
+    return back('ok', 'override_approve');
   } catch (err) {
     return apiError(err);
   }

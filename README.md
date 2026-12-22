@@ -90,3 +90,41 @@ curl -s https://<domain-vercel>/api/diag -H "x-setup-token: <ADMIN_SETUP_TOKEN>"
 - `error: 401/UNAUTHORIZED` → token Turso salah/kedaluwarsa.
 
 Lokal: `npm run db:check` (memakai `.env` atau env yang diexport).
+
+### Seed admin untuk testing login (Production Turso)
+
+Script ini membuat admin siap-login (password + TOTP + backup code) tanpa lewat UI. Aman: menolak jika sudah ada admin, dan menolak target remote tanpa `SEED_ALLOW_REMOTE=1`.
+
+```bash
+# 1) pastikan skema sudah ada
+TURSO_DATABASE_URL='libsql://...' TURSO_AUTH_TOKEN='...' npm run db:check
+
+# 2) buat admin (kunci harus SAMA dengan env Vercel)
+TURSO_DATABASE_URL='libsql://...' TURSO_AUTH_TOKEN='...' \
+SEED_ALLOW_REMOTE=1 \
+SEED_ADMIN_EMAIL='admin@domainmu' \
+SEED_ADMIN_PASSWORD='password-kuat-min-12' \
+MFA_ENCRYPTION_KEY='64-hex-sama-dengan-vercel' \
+SESSION_SECRET='sama-dengan-vercel' \
+npm run db:seed-admin
+```
+
+Output menampilkan secret TOTP, otpauth URI, kode saat ini, dan 8 backup code (sekali). Simpan; jangan dibagikan.
+
+Reset admin saat testing (lewat SQL Turso):
+```sql
+DELETE FROM admin_sessions;
+DELETE FROM admins;
+```
+Lalu jalankan seed lagi atau buka `/setup`.
+
+## Dashboard admin SaveBank
+
+Menu utama:
+- `/` Dashboard: ringkasan perangkat, total pengeluaran hari ini, permintaan izin terbaru, transaksi terbaru.
+- `/transactions` Riwayat transaksi: filter perangkat, sumber transaksi (notifikasi/otomatis/manual/admin), form catat pengeluaran manual untuk koreksi/testing.
+- `/requests` Permintaan izin: approve/reject dengan scope timed unlock atau 1 transaksi.
+- `/devices` Perangkat & Limit: atur batas harian per pengguna secara cepat, tambah perangkat + kode pairing.
+- `/audit` Audit log.
+
+Deteksi pengeluaran otomatis tidak dilakukan server: aplikasi Android mendeteksi notifikasi pembayaran (NotificationListenerService) lalu mengirim ke `POST /api/device/transactions`. Detail lengkap ada di `docs/mobile-api.md`.

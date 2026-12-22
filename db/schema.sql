@@ -79,6 +79,23 @@ CREATE TABLE IF NOT EXISTS override_requests (
 CREATE INDEX IF NOT EXISTS idx_overrides_device ON override_requests(device_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_overrides_status ON override_requests(status);
 
+CREATE TABLE IF NOT EXISTS transactions (
+  id TEXT PRIMARY KEY,
+  device_id TEXT NOT NULL,
+  amount REAL NOT NULL,
+  currency TEXT NOT NULL DEFAULT 'IDR',
+  merchant TEXT,
+  category TEXT,
+  source_app TEXT,
+  source TEXT NOT NULL DEFAULT 'notification',
+  raw_hash TEXT,
+  occurred_at INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_transactions_device_time ON transactions(device_id, occurred_at DESC);
+CREATE INDEX IF NOT EXISTS idx_transactions_occurred ON transactions(occurred_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_transactions_device_raw ON transactions(device_id, raw_hash);
+
 CREATE TABLE IF NOT EXISTS audit_log (
   id TEXT PRIMARY KEY,
   actor_type TEXT NOT NULL,

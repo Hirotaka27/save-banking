@@ -23,3 +23,16 @@ export function formatAgo(ms: number | null | undefined): string {
   if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} jam lalu`;
   return `${Math.floor(diff / 86_400_000)} hari lalu`;
 }
+
+export function formatMoney(amount: number | null | undefined, currency = 'IDR'): string {
+  const value = Number(amount ?? 0);
+  try {
+    return new Intl.NumberFormat('id-ID', {
+      style: 'currency',
+      currency: currency || 'IDR',
+      maximumFractionDigits: 0,
+    }).format(value);
+  } catch {
+    return `${currency || 'IDR'} ${formatNumber(value)}`;
+  }
+}

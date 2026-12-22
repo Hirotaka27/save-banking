@@ -27,29 +27,65 @@ const now = Date.now();
 const targetsText = targetsPretty(limit?.target_packages);
 const paired = Boolean(device.token_prefix);
 const pairingPending = Boolean(device.pairing_expires_at && device.pairing_expires_at > now);
+const todayTotal = Number(device.today_total ?? 0);
+const dailyLimit = Number(limit?.daily_limit ?? 0);
+const pct = dailyLimit <= 0 ? (todayTotal > 0 ? 100 : 0) : Math.min(100, Math.round((todayTotal / dailyLimit) * 100));
+const progressClass = pct >= 100 ? 'progress danger' : pct >= 75 ? 'progress warn' : 'progress';
+const okMessage: Record<string, string> = {
+  update: 'Pengaturan perangkat dan limit tersimpan.',
+  override_approve: 'Permintaan izin disetujui.',
+  override_reject: 'Permintaan izin ditolak.',
+  revoke: 'Perangkat di-revoke dan token diputus.',
+  activate: 'Perangkat diaktifkan kembali.',
+};
+const okText = ok ? okMessage[ok] || ok : '';
 ---
 
 <Layout title={device.name} email={admin.email} csrf={session.session.csrf_token}>
-  <p><a href="/">← Dashboard</a></p>
-  <h1>{device.name}</h1>
+  <div class="page-head">
+    <div>
+      <p class="muted" style="margin-bottom:.35rem"><a href="/devices">← Kembali ke Perangkat &amp; Limit</a></p>
+      <h1>{device.name}</h1>
+      <p>{device.owner_label || 'Tanpa label pemilik'} · {device.platform} · ID <code>{device.id}</code></p>
+    </div>
+    <div class="actions">
+      <span class={device.status === 'revoked' ? 'badge revoked' : device.locked ? 'badge locked' : 'badge free'}>
+        {device.status === 'revoked' ? 'revoked' : device.locked ? 'terkunci' : 'aktif'}
+      </span>
+    </div>
+  </div>
   {error && <p class="alert error">{error}</p>}
-  {ok && <p class="alert ok">Berhasil: {ok}</p>}
+  {okText && <p class="alert ok">{okText}</p>}
 
   <div class="card">
-    <h2>Ringkasan</h2>
-    <table>
-      <tbody>
-        <tr><th>ID</th><td><code>{device.id}</code></td></tr>
-        <tr><th>Platform</th><td>{device.platform}</td></tr>
-        <tr><th>Pemilik</th><td>{device.owner_label || '-'}</td></tr>
-        <tr><th>Status</th><td>{device.status} {device.locked ? '(terkunci)' : '(tidak terkunci)'}</td></tr>
-        <tr><th>Total hari ini</th><td>{formatNumber(device.today_total ?? 0)} / {formatNumber(limit?.daily_limit ?? 0)} {limit?.currency ?? 'IDR'}</td></tr>
-        <tr><th>Terakhir aktif</th><td>{formatDate(device.last_seen_at)} ({formatAgo(device.last_seen_at)})</td></tr>
-        <tr><th>App version</th><td>{device.app_version || '-'}</td></tr>
-        <tr><th>Token device</th><td>{paired ? <code>{device.token_prefix}…</code> : 'belum paired'}</td></tr>
-        <tr><th>Pairing</th><td>{pairingPending ? `menunggu hingga ${formatDate(device.pairing_expires_at)}` : 'tidak aktif'}</td></tr>
-      </tbody>
-    </table>
+    <div class="card-head">
+      <div>
+        <h2>Ringkasan &amp; Pemakaian</h2>
+        <p>Status perangkat dan pemakaian limit hari ini.</p>
+      </div>
+      <div class="actions">
+        <a class="btn ghost small" href="/transactions?device={device.id}">Riwayat Transaksi</a>
+        <a class="btn ghost small" href="/requests">Permintaan Izin</a>
+      </div>
+    </div>
+    <div class="usage" style="margin-bottom:1rem">
+      <div class={progressClass}><span style={`width:${pct}%`}></span></div>
+      <div class="usage-text">
+        {formatNumber(todayTotal)} / {formatNumber(dailyLimit)} {limit?.currency ?? 'IDR'} · {pct}% dari batas harian
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><th style="width:220px">Pemilik</th><td>{device.owner_label || '-'}</td></tr>
+          <tr><th>Platform</th><td>{device.platform}</td></tr>
+          <tr><th>Terakhir aktif</th><td>{formatDate(device.last_seen_at)} ({formatAgo(device.last_seen_at)})</td></tr>
+          <tr><th>App version</th><td>{device.app_version || '-'}</td></tr>
+          <tr><th>Token device</th><td>{paired ? <code>{device.token_prefix}…</code> : 'belum paired'}</td></tr>
+          <tr><th>Pairing</th><td>{pairingPending ? `menunggu hingga ${formatDate(device.pairing_expires_at)}` : 'tidak aktif'}</td></tr>
+        </tbody>
+      </table>
+    </div>
     <div class="actions" style="margin-top:1rem">
       <form method="post" action={`/api/admin/devices/${device.id}/pairing-code`} class="inline-form">
         <input type="hidden" name="csrf" value={session.session.csrf_token} />
@@ -123,7 +159,12 @@ const pairingPending = Boolean(device.pairing_expires_at && device.pairing_expir
   </div>
 
   <div class="card">
-    <h2>Riwayat Override</h2>
+    <div class="card-head">
+      <div>
+        <h2>Riwayat Override</h2>
+        <p>Permintaan izin beserta keputusan admin.</p>
+      </div>
+    </div>
     {overrides.length === 0 && <p class="muted">Belum ada permintaan override.</p>}
     {overrides.length > 0 && (
       <div class="table-wrap">
@@ -156,11 +197,11 @@ const pairingPending = Boolean(device.pairing_expires_at && device.pairing_expir
                   {o.status === 'pending' && (
                     <form method="post" action={`/api/admin/overrides/${o.id}`} class="actions">
                       <input type="hidden" name="csrf" value={session.session.csrf_token} />
-                      <select name="scope" style="width:auto;margin:0">
+                      <select name="scope" class="input-sm" style="width:auto;margin:0">
                         <option value="timed_unlock">Timed</option>
                         <option value="one_transaction">1x</option>
                       </select>
-                      <input name="duration_minutes" type="number" min="1" max="1440" value="30" style="width:4.5rem;margin:0" />
+                      <input name="duration_minutes" type="number" min="1" max="1440" value="30" class="input-sm" style="width:4.5rem;margin:0" />
                       <button class="btn small" type="submit" name="action" value="approve">Approve</button>
                       <button class="btn small danger" type="submit" name="action" value="reject">Reject</button>
                     </form>

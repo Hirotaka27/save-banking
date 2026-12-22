@@ -11,23 +11,26 @@ const error = Astro.url.searchParams.get('error');
 ---
 
 <Layout title="Login Admin">
-  <div class="narrow">
-    <div class="card">
-      <h1>Login Admin</h1>
-      {error && <p class="alert error">{error}</p>}
-      <form method="post" action="/api/admin/login">
-        <label for="email">Email</label>
-        <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" />
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" />
-        <label for="code">Kode MFA / Backup code</label>
-        <input id="code" name="code" inputmode="text" autocomplete="one-time-code" maxlength="40" />
-        <p class="muted" style="margin-top:-0.4rem">Wajib diisi jika MFA sudah aktif.</p>
-        <button class="btn" type="submit">Login</button>
-      </form>
-      {noAdmin && (
-        <p class="muted" style="margin-top:1rem">Belum ada admin. <a href="/setup">Setup admin pertama</a>.</p>
-      )}
+  <h1>Masuk Admin</h1>
+  <p class="sub">Kelola limit, perangkat, dan izin pengguna SaveBank.</p>
+  {error && <p class="alert error">{error}</p>}
+  <form method="post" action="/api/admin/login">
+    <div class="field">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="admin@domain.com" />
     </div>
-  </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="256" placeholder="••••••••••••" />
+    </div>
+    <div class="field">
+      <label for="code">Kode MFA / Backup code</label>
+      <input id="code" name="code" inputmode="text" autocomplete="one-time-code" maxlength="40" placeholder="6 digit atau backup code" />
+      <p class="muted" style="margin-top:.3rem">Wajib diisi jika MFA sudah aktif.</p>
+    </div>
+    <button class="btn" type="submit">Masuk ke Dashboard</button>
+  </form>
+  {noAdmin && (
+    <p class="muted" style="margin-top:1rem;text-align:center">Belum ada admin. <a href="/setup">Setup admin pertama</a>.</p>
+  )}
 </Layout>

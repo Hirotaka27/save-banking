@@ -93,3 +93,64 @@ Body `{ "request_id": "..." }`. Dipakai untuk scope `one_transaction` setelah tr
 5. App mencatat `last_gate_check` setiap App Intent dipanggil; dashboard dapat menandai device yang automation-nya tidak aktif.
 
 Batasan iOS: tidak bisa menutup paksa app lain; enforcement hanya via gate Shortcut (best-effort) dan bukan jaminan setara Android.
+
+## Deteksi pengeluaran otomatis (tanpa input manual)
+
+Server tidak bisa mendeteksi pembayaran sendiri; deteksi dilakukan di perangkat lalu hasilnya dikirim ke endpoint transaksi.
+
+### Android (utama): NotificationListenerService
+1. Saat onboarding, minta izin **Notification access** (khusus Android, terpisah dari AccessibilityService).
+2. `NotificationListenerService.onNotificationPosted` memeriksa `packageName` yang termasuk target (bank/e-wallet) atau paket notifikasi transaksi.
+3. Ambil teks `EXTRA_TITLE` + `EXTRA_TEXT` + `EXTRA_BIG_TEXT`, lalu cocokkan pola transaksi **debit/keluar**:
+   - Harus mengandung kata kunci seperti `berhasil`, `pembayaran`, `transaksi`, `dibayar`, `keluar`, `transfer ke`, `bayar`.
+   - Ambil nominal dengan regex `Rp\s?([\d.,]+)` atau `IDR\s?([\d.,]+)`, normalisasi `25.000` / `25,000` menjadi `25000`.
+   - Abaikan notifikasi masuk/kredit (`diterima`, `masuk`, `top up`, `refund`) dan OTP/promo.
+4. Kirim ke server (dedupe pakai `external_id` = hash `package|postTime|text`):
+   ```http
+   POST /api/device/transactions
+   Authorization: Bearer <device_token>
+   Content-Type: application/json
+
+   {
+     "amount": 25000,
+     "merchant": "GoPay - Kopi Kenangan",
+     "category": "Makan",
+     "source_app": "com.gojek.gopay",
+     "source": "notification",
+     "external_id": "hash-notif",
+     "occurred_at": 1760000000000
+   }
+   ```
+5. Server menyimpan transaksi (tanpa teks notifikasi mentah, hanya nominal/merchant/aplikasi), menghitung ulang total hari ini, dan mengembalikan state limit terbaru (`limit`, `active_override`, dll).
+6. Jika aplikasi tidak punya akses notifikasi, sediakan input manual di aplikasi (`source: "manual"`) sebagai fallback. Jangan andalkan input manual untuk enforcement.
+
+### Alternatif/fallback Android
+- **AccessibilityService**: baca teks layar nominal saat halaman detail transaksi terbuka. Lebih rapuh dan invasif; gunakan hanya jika notifikasi tidak tersedia.
+- **OCR notification/receipt** tidak disarankan untuk MVP.
+
+### iOS
+- Tidak ada NotificationListenerService. Deteksi otomatis pembayaran tidak bisa diandalkan; gunakan **Shortcuts Personal Automation** (mis. setelah membuka app target) untuk memicu cek gate, dan input manual di aplikasi untuk mencatat pengeluaran (`source: "manual"`).
+- Catatan: membaca saldo/mutasi rekening langsung butuh integrasi bank/open banking resmi (tidak tersedia untuk akun personal umum). Karena itu SaveBank tidak membaca saldo bank; yang dihitung adalah pengeluaran yang terdeteksi.
+
+### Keamanan & privasi
+- Hanya kirim nominal, aplikasi sumber, merchant ringkas, dan waktu. Jangan kirim isi notifikasi lengkap, OTP, nomor rekening, atau kredensial.
+- `external_id`/hash dedupe mencegah transaksi ganda saat notifikasi terkirim ulang.
+- Rate limit endpoint: 60 transaksi/menit per device.
+
+### `POST /api/device/transactions` — respons
+
+```json
+{
+  "ok": true,
+  "duplicate": false,
+  "transaction_id": "...",
+  "occurred_at": 1760000000000,
+  "server_time": 1760000000000,
+  "device_id": "...",
+  "limit": { "daily_limit": 50000, "currency": "IDR", "target_packages": [], "block_mode": "bounce", "grace_seconds": 0 },
+  "active_override": null,
+  "latest_request": null
+}
+```
+
+Status `201` untuk transaksi baru, `200` untuk duplikat. `GET /api/device/transactions` mengembalikan state yang sama seperti heartbeat.

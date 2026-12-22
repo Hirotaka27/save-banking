@@ -9,32 +9,62 @@ if (!session) return Astro.redirect('/login');
 if (!session.session.full) return Astro.redirect('/setup-mfa');
 const { admin } = session;
 const rows = await recentAudit(100);
+
+function actionLabel(action: string): string {
+  return action.replaceAll('_', ' ');
+}
+function actorBadge(actor: string): string {
+  if (actor === 'admin') return 'badge info';
+  if (actor === 'device') return 'badge ok';
+  return 'badge muted';
+}
 ---
 
 <Layout title="Audit Log" email={admin.email} csrf={session.session.csrf_token}>
-  <p><a href="/">← Dashboard</a></p>
-  <h1>Audit Log (100 terakhir)</h1>
-  <div class="card">
-    {rows.length === 0 && <p class="muted">Belum ada catatan.</p>}
-    {rows.length > 0 && (
+  <div class="page-head">
+    <div>
+      <h1>Audit Log</h1>
+      <p>Jejak aktivitas admin, perangkat, dan sistem. Menampilkan 100 catatan terbaru.</p>
+    </div>
+  </div>
+
+  <section class="card">
+    {rows.length === 0 ? (
+      <div class="empty">
+        <strong>Belum ada catatan</strong>
+        Aktivitas admin dan perangkat akan tercatat otomatis di sini.
+      </div>
+    ) : (
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Waktu</th><th>Aktor</th><th>Aksi</th><th>Target</th><th>Meta</th></tr>
+            <tr>
+              <th>Waktu</th>
+              <th>Aktor</th>
+              <th>Aksi</th>
+              <th>Target</th>
+              <th>Detail</th>
+            </tr>
           </thead>
           <tbody>
             {rows.map((r) => (
               <tr>
-                <td class="muted">{formatDate(r.created_at)}</td>
-                <td>{r.actor_type}{r.actor_id ? `: ${r.actor_id}` : ''}</td>
-                <td><code>{r.action}</code></td>
-                <td>{r.target_type || '-'}{r.target_id ? `: ${r.target_id}` : ''}</td>
-                <td class="muted">{r.meta || ''}</td>
+                <td class="muted nowrap">{formatDate(r.created_at)}</td>
+                <td>
+                  <span class={actorBadge(r.actor_type)}>{r.actor_type}</span>
+                  {r.actor_id && <div class="cell-sub"><code>{r.actor_id}</code></div>}
+                </td>
+                <td><span class="cell-main">{actionLabel(r.action)}</span></td>
+                <td>
+                  {r.target_type || '-'}
+                  {r.target_id && <div class="cell-sub"><code>{r.target_id}</code></div>}
+                </td>
+                <td class="muted" style="max-width:280px;word-break:break-word">{r.meta || '-'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
     )}
-  </div>
+  </section>
 </Layout>

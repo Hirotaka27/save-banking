@@ -1,0 +1,196 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getAdminSession } from '../lib/auth';
+import { one } from '../lib/db';
+import { listDevices } from '../lib/device-state';
+import { formatDate, formatMoney } from '../lib/format';
+import {
+  listTransactions,
+  sourceBadgeClass,
+  sourceLabel,
+  todayTransactionSummary,
+} from '../lib/transactions';
+
+const session = await getAdminSession(Astro.request);
+if (!session) return Astro.redirect('/login');
+if (!session.session.full) return Astro.redirect('/setup-mfa');
+const { admin } = session;
+
+const error = Astro.url.searchParams.get('error');
+const ok = Astro.url.searchParams.get('ok');
+const deviceParam = (Astro.url.searchParams.get('device') || '').trim();
+const devices = await listDevices();
+const selectedDevice = devices.find((d) => d.id === deviceParam) || null;
+const now = Date.now();
+const transactions = await listTransactions(selectedDevice?.id ?? null, 200);
+const summary = await todayTransactionSummary(now, selectedDevice?.id ?? null);
+const pendingRow = await one<{ c: number }>(
+  "SELECT COUNT(*) AS c FROM override_requests WHERE status = 'pending'",
+);
+const pendingCount = Number(pendingRow?.c ?? 0);
+const shownTotal = transactions.reduce((acc, t) => acc + Number(t.amount || 0), 0);
+
+const okMessage: Record<string, string> = {
+  transaction_added: 'Transaksi manual berhasil dicatat.',
+};
+const okText = ok ? okMessage[ok] || 'Berhasil.' : '';
+---
+
+<Layout title="Riwayat Transaksi" email={admin.email} csrf={session.session.csrf_token} pending={pendingCount}>
+  <div class="page-head">
+    <div>
+      <h1>Riwayat Transaksi</h1>
+      <p>Daftar pengeluaran yang tercatat dari perangkat. Aplikasi mobile mengirim otomatis saat notifikasi pembayaran terdeteksi.</p>
+    </div>
+  </div>
+
+  {error && <p class="alert error">{error}</p>}
+  {okText && <p class="alert ok">{okText}</p>}
+
+  <section class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+    <div class="stat-card green">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Total hari ini {selectedDevice ? `· ${selectedDevice.name}` : '· semua perangkat'}</div>
+        <div class="stat-value">{formatMoney(summary.total, 'IDR')}</div>
+        <div class="stat-hint">{summary.count} transaksi hari ini</div>
+      </div>
+    </div>
+    <div class="stat-card navy">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Baris ditampilkan</div>
+        <div class="stat-value">{transactions.length}</div>
+        <div class="stat-hint">Maksimal 200 transaksi terbaru</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Jumlah nominal ditampilkan</div>
+        <div class="stat-value">{formatMoney(shownTotal, 'IDR')}</div>
+        <div class="stat-hint">Berdasarkan filter aktif</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Filter Perangkat</h2>
+        <p>Pilih pengguna untuk melihat riwayat pengeluarannya saja.</p>
+      </div>
+    </div>
+    <form method="get" action="/transactions" class="filter-bar">
+      <div class="field">
+        <label for="device">Perangkat / pengguna</label>
+        <select id="device" name="device">
+          <option value="">Semua perangkat</option>
+          {devices.map((d) => (
+            <option value={d.id} selected={selectedDevice?.id === d.id}>
+              {d.name}{d.owner_label ? ` — ${d.owner_label}` : ''}
+            </option>
+          ))}
+        </select>
+      </div>
+      <button class="btn" type="submit">Terapkan filter</button>
+      {selectedDevice && <a class="btn ghost" href="/transactions">Reset</a>}
+    </form>
+  </section>
+
+  <section class="card">
+    <details class="panel">
+      <summary>Catat pengeluaran manual (koreksi / testing)</summary>
+      {devices.length === 0 ? (
+        <p class="muted">Belum ada perangkat. Tambahkan perangkat terlebih dahulu di menu Perangkat &amp; Limit.</p>
+      ) : (
+        <form method="post" action="/api/admin/transactions">
+          <input type="hidden" name="csrf" value={session.session.csrf_token} />
+          <div class="row">
+            <div class="field">
+              <label for="tx_device">Perangkat / pengguna</label>
+              <select id="tx_device" name="device_id" required>
+                {devices.map((d) => (
+                  <option value={d.id} selected={selectedDevice?.id === d.id}>
+                    {d.name}{d.owner_label ? ` — ${d.owner_label}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div class="field">
+              <label for="tx_amount">Nominal (Rp)</label>
+              <input id="tx_amount" name="amount" type="number" min="1" step="100" placeholder="25000" required />
+            </div>
+            <div class="field">
+              <label for="tx_merchant">Merchant / keterangan</label>
+              <input id="tx_merchant" name="merchant" maxlength="120" placeholder="Contoh: GoPay - Kopi Kenangan" />
+            </div>
+          </div>
+          <div class="row">
+            <div class="field">
+              <label for="tx_app">Aplikasi sumber</label>
+              <input id="tx_app" name="source_app" maxlength="160" placeholder="Contoh: GoPay / BRImo" />
+            </div>
+            <div class="field">
+              <label for="tx_category">Kategori (opsional)</label>
+              <input id="tx_category" name="category" maxlength="40" placeholder="Makan, Transportasi, dll" />
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end">
+              <button class="btn dark" type="submit">Simpan Transaksi</button>
+            </div>
+          </div>
+          <p class="muted">Catatan manual ditandai sebagai "Koreksi admin" dan tidak menghapus deteksi otomatis dari aplikasi mobile.</p>
+        </form>
+      )}
+    </details>
+
+    {transactions.length === 0 ? (
+      <div class="empty">
+        <strong>Belum ada transaksi</strong>
+        Transaksi otomatis akan muncul setelah aplikasi mobile mengirim notifikasi pembayaran yang terdeteksi.
+      </div>
+    ) : (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>Perangkat / Pengguna</th>
+              <th>Merchant / Keterangan</th>
+              <th>Aplikasi</th>
+              <th>Sumber</th>
+              <th class="num">Nominal</th>
+            </tr>
+          </thead>
+          <tbody>
+            {transactions.map((t) => (
+              <tr>
+                <td class="nowrap">
+                  <div class="cell-main">{formatDate(t.occurred_at)}</div>
+                  <div class="cell-sub">Tercatat {formatDate(t.created_at)}</div>
+                </td>
+                <td>
+                  <div class="cell-main">{t.device_name}</div>
+                  <div class="cell-sub">{t.owner_label || '-'}</div>
+                </td>
+                <td>
+                  <div class="cell-main">{t.merchant || '-'}</div>
+                  {t.category && <div class="cell-sub">{t.category}</div>}
+                </td>
+                <td class="muted">{t.source_app || '-'}</td>
+                <td><span class={sourceBadgeClass(t.source)}>{sourceLabel(t.source)}</span></td>
+                <td class="num amount">{formatMoney(t.amount, t.currency)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+</Layout>

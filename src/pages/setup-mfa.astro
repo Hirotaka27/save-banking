@@ -20,22 +20,21 @@ try {
 ---
 
 <Layout title="Setup MFA">
-  <div class="narrow">
-    <div class="card">
-      <h1>Aktifkan MFA (TOTP)</h1>
-      {error && <p class="alert error">{error}</p>}
-      {setupError && <p class="alert error">{setupError}</p>}
-      <p>Tambahkan akun di aplikasi authenticator (Google Authenticator, Aegis, 1Password, dll):</p>
-      <p class="muted">Secret (base32):</p>
-      <div class="secret">{secret || '-'}</div>
-      <p class="muted" style="margin-top:0.75rem">Atau gunakan otpauth URI:</p>
-      <div class="secret">{uri || '-'}</div>
-      <form method="post" action="/api/admin/mfa/enable" style="margin-top:1rem">
-        <input type="hidden" name="csrf" value={session.session.csrf_token} />
-        <label for="code">Kode 6 digit dari authenticator</label>
-        <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required />
-        <button class="btn" type="submit">Verifikasi &amp; Aktifkan MFA</button>
-      </form>
+  <h1>Aktifkan MFA (TOTP)</h1>
+  <p class="sub">Tambahkan akun di aplikasi authenticator (Google Authenticator, Aegis, 1Password, dll).</p>
+  {error && <p class="alert error">{error}</p>}
+  {setupError && <p class="alert error">{setupError}</p>}
+  <p class="muted" style="margin-bottom:.3rem">Secret (base32):</p>
+  <div class="secret">{secret || '-'}</div>
+  <p class="muted" style="margin:0.75rem 0 .3rem">Atau gunakan otpauth URI:</p>
+  <div class="secret">{uri || '-'}</div>
+  <form method="post" action="/api/admin/mfa/enable" style="margin-top:1rem">
+    <input type="hidden" name="csrf" value={session.session.csrf_token} />
+    <div class="field">
+      <label for="code">Kode 6 digit dari authenticator</label>
+      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required />
     </div>
-  </div>
+    <button class="btn" type="submit">Verifikasi &amp; Aktifkan MFA</button>
+  </form>
+  <p class="muted" style="margin-top:1rem">Setelah aktif, kamu akan menerima 8 backup code. Simpan di tempat aman.</p>
 </Layout>

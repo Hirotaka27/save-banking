@@ -8,7 +8,7 @@ try {
 
 const rawUrl = process.env.TURSO_DATABASE_URL || '';
 const url = rawUrl || 'file:local.db';
-const expected = ['admins', 'admin_sessions', 'rate_limits', 'devices', 'limits', 'override_requests', 'audit_log'];
+const expected = ['admins', 'admin_sessions', 'rate_limits', 'devices', 'limits', 'override_requests', 'transactions', 'audit_log'];
 
 console.log(`URL kind: ${!rawUrl ? 'missing (fallback file:local.db)' : rawUrl.startsWith('libsql://') || rawUrl.startsWith('https://') ? 'remote' : rawUrl.startsWith('file:') ? 'local-file' : 'unknown'}`);
 console.log(`Token configured: ${Boolean(process.env.TURSO_AUTH_TOKEN)}`);

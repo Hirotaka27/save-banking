@@ -11,7 +11,8 @@
     "preview": "astro preview",
     "astro": "astro",
     "db:init": "node scripts/db-init.mjs",
-    "db:check": "node scripts/db-check.mjs"
+    "db:check": "node scripts/db-check.mjs",
+    "db:seed-admin": "node scripts/db-seed-admin.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^12.0.3",

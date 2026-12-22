@@ -7,22 +7,23 @@ const error = Astro.url.searchParams.get('error');
 ---
 
 <Layout title="Setup Admin">
-  <div class="narrow">
-    <div class="card">
-      <h1>Setup Admin Pertama</h1>
-      {error && <p class="alert error">{error}</p>}
-      <p class="muted">
-        Masukkan <code>ADMIN_SETUP_TOKEN</code> dari environment server. Setelah admin dibuat, MFA (TOTP) wajib diaktifkan.
-      </p>
-      <form method="post" action="/api/admin/setup">
-        <label for="setup_token">Setup token</label>
-        <input id="setup_token" name="setup_token" type="password" autocomplete="off" required />
-        <label for="email">Email admin</label>
-        <input id="email" name="email" type="email" autocomplete="username" required maxlength="254" />
-        <label for="password">Password (min. 12 karakter)</label>
-        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128" />
-        <button class="btn" type="submit">Buat Admin</button>
-      </form>
+  <h1>Setup Admin Pertama</h1>
+  <p class="sub">Buat akun admin untuk mulai mengelola SaveBank.</p>
+  {error && <p class="alert error">{error}</p>}
+  <form method="post" action="/api/admin/setup">
+    <div class="field">
+      <label for="setup_token">Setup token</label>
+      <input id="setup_token" name="setup_token" type="password" autocomplete="off" placeholder="ADMIN_SETUP_TOKEN" required />
     </div>
-  </div>
+    <div class="field">
+      <label for="email">Email admin</label>
+      <input id="email" name="email" type="email" autocomplete="username" placeholder="admin@domain.com" required maxlength="254" />
+    </div>
+    <div class="field">
+      <label for="password">Password (min. 12 karakter)</label>
+      <input id="password" name="password" type="password" autocomplete="new-password" placeholder="Minimal 12 karakter" required minlength="12" maxlength="128" />
+    </div>
+    <button class="btn" type="submit">Buat Admin &amp; Lanjut MFA</button>
+  </form>
+  <p class="muted" style="margin-top:1rem">Setup token tersedia di environment server (<code>ADMIN_SETUP_TOKEN</code>). Setelah admin dibuat, MFA (TOTP) wajib diaktifkan.</p>
 </Layout>

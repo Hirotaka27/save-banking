@@ -1,10 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { getAdminSession } from '../lib/auth';
-import { all } from '../lib/db';
-import { DEFAULT_TARGETS } from '../lib/device';
+import { all, one } from '../lib/db';
 import { listDevices } from '../lib/device-state';
-import { formatAgo, formatDate, formatNumber } from '../lib/format';
+import { formatAgo, formatDate, formatMoney, formatNumber } from '../lib/format';
+import { listTransactions, sourceBadgeClass, sourceLabel, todayTransactionSummary } from '../lib/transactions';
 
 const session = await getAdminSession(Astro.request);
 if (!session) return Astro.redirect('/login');
@@ -14,149 +14,224 @@ const { admin } = session;
 const error = Astro.url.searchParams.get('error');
 const ok = Astro.url.searchParams.get('ok');
 
-const pending = await all<{
+const now = Date.now();
+const devices = await listDevices();
+const pendingRows = await all<{
   id: string;
   device_id: string;
   device_name: string;
+  owner_label: string | null;
   reason: string;
   created_at: number;
 }>(
-  `SELECT o.id, o.device_id, o.reason, o.created_at, d.name AS device_name
+  `SELECT o.id, o.device_id, o.reason, o.created_at, d.name AS device_name, d.owner_label
    FROM override_requests o JOIN devices d ON d.id = o.device_id
-   WHERE o.status = 'pending' ORDER BY o.created_at ASC`,
+   WHERE o.status = 'pending' ORDER BY o.created_at ASC LIMIT 6`,
 );
-const devices = await listDevices();
-const now = Date.now();
-const defaultTargets = JSON.stringify(DEFAULT_TARGETS, null, 2);
+const pendingCountRow = await one<{ c: number }>(
+  "SELECT COUNT(*) AS c FROM override_requests WHERE status = 'pending'",
+);
+const pendingCount = Number(pendingCountRow?.c ?? 0);
+const today = await todayTransactionSummary(now);
+const recent = await listTransactions(null, 5);
+const activeDevices = devices.filter((d) => d.status === 'active').length;
+const pairedDevices = devices.filter((d) => Boolean(d.token_prefix)).length;
+
+function usagePct(total: number, limit: number): number {
+  if (limit <= 0) return total > 0 ? 100 : 0;
+  return Math.min(100, Math.round((total / limit) * 100));
+}
+function progressClass(pct: number): string {
+  if (pct >= 100) return 'progress danger';
+  if (pct >= 75) return 'progress warn';
+  return 'progress';
+}
 ---
 
-<Layout title="Dashboard" email={admin.email} csrf={session.session.csrf_token}>
-  <h1>Dashboard</h1>
+<Layout title="Dashboard" email={admin.email} csrf={session.session.csrf_token} pending={pendingCount}>
+  <div class="page-head">
+    <div>
+      <h1>Dashboard</h1>
+      <p>Pantau batas pengeluaran, permintaan izin, dan aktivitas perangkat keluarga dari satu tempat.</p>
+    </div>
+    <div class="actions">
+      <a class="btn ghost" href="/transactions">Riwayat Transaksi</a>
+      <a class="btn" href="/devices#tambah">Tambah Perangkat</a>
+    </div>
+  </div>
+
   {error && <p class="alert error">{error}</p>}
-  {ok && <p class="alert ok">Berhasil.</p>}
+  {ok && <p class="alert ok">Perubahan berhasil disimpan.</p>}
 
-  <div class="card">
-    <h2>Permintaan Override Menunggu ({pending.length})</h2>
-    {pending.length === 0 && <p class="muted">Tidak ada permintaan menunggu.</p>}
-    {pending.length > 0 && (
+  <section class="stats-grid">
+    <div class="stat-card navy">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Perangkat terdaftar</div>
+        <div class="stat-value">{devices.length}</div>
+        <div class="stat-hint">{activeDevices} aktif · {pairedDevices} sudah pairing</div>
+      </div>
+    </div>
+    <div class="stat-card green">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Pengeluaran hari ini</div>
+        <div class="stat-value">{formatMoney(today.total, 'IDR')}</div>
+        <div class="stat-hint">{today.count} transaksi tercatat hari ini</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Transaksi terbaru</div>
+        <div class="stat-value">{recent.length}</div>
+        <div class="stat-hint">5 aktivitas terakhir ditampilkan</div>
+      </div>
+    </div>
+    <div class="stat-card orange">
+      <span class="stat-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M19 4l2 2"/></svg>
+      </span>
+      <div>
+        <div class="stat-label">Permintaan izin menunggu</div>
+        <div class="stat-value">{pendingCount}</div>
+        <div class="stat-hint">{pendingCount > 0 ? 'Perlu ditinjau admin' : 'Semua sudah diproses'}</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Permintaan Izin Terbaru</h2>
+          <p>Permintaan unlock dari pengguna yang menunggu persetujuan.</p>
+        </div>
+        <a class="btn ghost small" href="/requests">Lihat semua</a>
+      </div>
+      {pendingRows.length === 0 ? (
+        <div class="empty">
+          <strong>Tidak ada permintaan menunggu</strong>
+          Semua permintaan izin sudah diproses.
+        </div>
+      ) : (
+        <ul class="list-clean">
+          {pendingRows.map((r) => (
+            <li>
+              <span class="list-ico warn" aria-hidden="true">!</span>
+              <div class="list-main">
+                <strong>{r.reason}</strong>
+                <div class="muted">{r.device_name}{r.owner_label ? ` · ${r.owner_label}` : ''} · {formatDate(r.created_at)}</div>
+              </div>
+              <a class="btn small" href={`/requests#req-${r.id}`}>Tinjau</a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Transaksi Terbaru</h2>
+          <p>Aktivitas pengeluaran yang masuk dari perangkat.</p>
+        </div>
+        <a class="btn ghost small" href="/transactions">Lihat semua</a>
+      </div>
+      {recent.length === 0 ? (
+        <div class="empty">
+          <strong>Belum ada transaksi</strong>
+          Transaksi akan tercatat otomatis setelah aplikasi mobile terhubung.
+        </div>
+      ) : (
+        <ul class="list-clean">
+          {recent.map((t) => (
+            <li>
+              <span class="list-ico green" aria-hidden="true">Rp</span>
+              <div class="list-main">
+                <strong>{t.merchant || t.source_app || 'Pengeluaran'}</strong>
+                <div class="muted">
+                  {t.device_name}{t.owner_label ? ` · ${t.owner_label}` : ''} · {formatDate(t.occurred_at)}
+                </div>
+                <div style="margin-top:.2rem"><span class={sourceBadgeClass(t.source)}>{sourceLabel(t.source)}</span></div>
+              </div>
+              <div class="amount num">{formatMoney(t.amount, t.currency)}</div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Ringkasan Perangkat &amp; Limit</h2>
+        <p>Pemakaian hari ini dibanding batas harian masing-masing pengguna.</p>
+      </div>
+      <a class="btn ghost small" href="/devices">Kelola perangkat &amp; limit</a>
+    </div>
+    {devices.length === 0 ? (
+      <div class="empty">
+        <strong>Belum ada perangkat</strong>
+        Tambahkan perangkat pertama untuk mulai mengatur batas pengeluaran.
+        <div style="margin-top:.8rem"><a class="btn" href="/devices#tambah">Tambah Perangkat</a></div>
+      </div>
+    ) : (
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Device</th><th>Alasan</th><th>Waktu</th><th>Aksi</th></tr>
+            <tr>
+              <th>Perangkat / Pengguna</th>
+              <th>Status</th>
+              <th>Pemakaian hari ini</th>
+              <th>Terakhir aktif</th>
+              <th></th>
+            </tr>
           </thead>
           <tbody>
-            {pending.map((r) => (
-              <tr>
-                <td><a href={`/devices/${r.device_id}`}>{r.device_name}</a></td>
-                <td>{r.reason}</td>
-                <td class="muted">{formatDate(r.created_at)}</td>
-                <td>
-                  <form method="post" action={`/api/admin/overrides/${r.id}`} class="actions">
-                    <input type="hidden" name="csrf" value={session.session.csrf_token} />
-                    <select name="scope" style="width:auto;margin:0">
-                      <option value="timed_unlock">Timed unlock</option>
-                      <option value="one_transaction">1 transaksi</option>
-                    </select>
-                    <input name="duration_minutes" type="number" min="1" max="1440" value="30" style="width:5.5rem;margin:0" title="Durasi (menit) untuk timed unlock" />
-                    <button class="btn small" type="submit" name="action" value="approve">Approve</button>
-                    <button class="btn small danger" type="submit" name="action" value="reject">Reject</button>
-                  </form>
-                </td>
-              </tr>
-            ))}
+            {devices.map((d) => {
+              const total = Number(d.today_total ?? 0);
+              const limit = Number(d.daily_limit ?? 0);
+              const pct = usagePct(total, limit);
+              return (
+                <tr>
+                  <td>
+                    <div class="cell-main">{d.name}</div>
+                    <div class="cell-sub">{d.owner_label || '-'} · {d.platform}</div>
+                  </td>
+                  <td>
+                    {d.status === 'revoked' ? (
+                      <span class="badge revoked">revoked</span>
+                    ) : d.locked ? (
+                      <span class="badge locked">terkunci</span>
+                    ) : (
+                      <span class="badge free">aktif</span>
+                    )}
+                    {d.pairing_expires_at && d.pairing_expires_at > now && (
+                      <div style="margin-top:.25rem"><span class="badge pending">menunggu pairing</span></div>
+                    )}
+                  </td>
+                  <td>
+                    <div class="usage">
+                      <div class={`${progressClass(pct)}`}><span style={`width:${pct}%`}></span></div>
+                      <div class="usage-text">{formatNumber(total)} / {formatNumber(limit)} {d.currency || 'IDR'} · {pct}%</div>
+                    </div>
+                  </td>
+                  <td class="muted nowrap">{formatAgo(d.last_seen_at)}</td>
+                  <td class="num"><a class="btn ghost small" href={`/devices/${d.id}`}>Detail</a></td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
     )}
-  </div>
-
-  <div class="card">
-    <h2>Device ({devices.length})</h2>
-    {devices.length === 0 && <p class="muted">Belum ada device. Tambahkan lewat form di bawah.</p>}
-    {devices.length > 0 && (
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr><th>Nama</th><th>Platform</th><th>Status</th><th>Limit / Hari ini</th><th>Terakhir aktif</th><th>Token</th></tr>
-          </thead>
-          <tbody>
-            {devices.map((d) => (
-              <tr>
-                <td>
-                  <a href={`/devices/${d.id}`}>{d.name}</a>
-                  {d.owner_label && <div class="muted">{d.owner_label}</div>}
-                </td>
-                <td><span class="badge muted">{d.platform}</span></td>
-                <td>
-                  {d.status === 'revoked' ? (
-                    <span class="badge muted">revoked</span>
-                  ) : d.locked ? (
-                    <span class="badge locked">terkunci</span>
-                  ) : (
-                    <span class="badge free">aktif</span>
-                  )}
-                  {d.pairing_expires_at && d.pairing_expires_at > now && (
-                    <div><span class="badge pending">pairing menunggu</span></div>
-                  )}
-                </td>
-                <td>
-                  {formatNumber(d.today_total ?? 0)} / {formatNumber(d.daily_limit ?? 0)} {d.currency ?? 'IDR'}
-                </td>
-                <td class="muted">{formatAgo(d.last_seen_at)}</td>
-                <td>{d.token_prefix ? <code>{d.token_prefix}…</code> : <span class="muted">belum paired</span>}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
-  </div>
-
-  <div class="card">
-    <h2>Tambah Device</h2>
-    <form method="post" action="/api/admin/devices">
-      <input type="hidden" name="csrf" value={session.session.csrf_token} />
-      <div class="row">
-        <div>
-          <label for="name">Nama device</label>
-          <input id="name" name="name" required maxlength="80" />
-        </div>
-        <div>
-          <label for="owner_label">Pemilik / label</label>
-          <input id="owner_label" name="owner_label" maxlength="80" />
-        </div>
-        <div>
-          <label for="platform">Platform</label>
-          <select id="platform" name="platform">
-            <option value="android">android</option>
-            <option value="ios">ios</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label for="daily_limit">Limit harian</label>
-          <input id="daily_limit" name="daily_limit" type="number" min="0" step="1000" value="50000" required />
-        </div>
-        <div>
-          <label for="currency">Mata uang</label>
-          <input id="currency" name="currency" value="IDR" maxlength="3" required />
-        </div>
-        <div>
-          <label for="block_mode">Mode blokir</label>
-          <select id="block_mode" name="block_mode">
-            <option value="bounce">bounce (default)</option>
-            <option value="strict">strict</option>
-          </select>
-        </div>
-        <div>
-          <label for="grace_seconds">Jeda masuk (detik)</label>
-          <input id="grace_seconds" name="grace_seconds" type="number" min="0" max="5" value="0" required />
-        </div>
-      </div>
-      <label for="target_packages">Daftar app target (JSON)</label>
-      <textarea id="target_packages" name="target_packages">{defaultTargets}</textarea>
-      <button class="btn" type="submit">Tambah &amp; Buat Kode Pairing</button>
-    </form>
-  </div>
+  </section>
 </Layout>
