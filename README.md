@@ -65,3 +65,28 @@ docs/               security.md, mobile-api.md
 
 Backend + dashboard + keamanan: **selesai & teruji end-to-end** (pairing → heartbeat → request → approve → aktif → konsumsi → audit).
 Aplikasi mobile (KMP/CMP + native blocking Android + Shortcuts Gate iOS): **fase berikutnya** mengikuti kontrak di `docs/mobile-api.md`.
+
+## Troubleshooting deploy Vercel
+
+- **Halaman /login atau /setup 500**: cek Vercel → Project → Logs, cari `request_id` dari response. Penyebab umum:
+  - `no such table` → skema belum masuk ke Turso. Schema kini juga auto-init idempoten saat request pertama (butuh token read-write), atau jalankan `npm run db:init` dengan env Turso.
+  - `401 / Unauthorized` → `TURSO_AUTH_TOKEN` salah/kedaluwarsa; buat token baru di dashboard Turso, update env Vercel, lalu **redeploy**.
+  - URL harus diawali `libsql://` (salin dari Turso, bukan `https://`).
+  - Pastikan env diset untuk **Production** (bukan hanya Preview), lalu redeploy — perubahan env tidak berlaku ke deployment lama.
+- **Curl `--url 'data:image/png...'`**: itu bukan request error, hanya gambar inline yang ikut tersalin dari DevTools browser; abaikan.
+- **`-H 'Referer;'`**: header tidak valid dari salinan DevTools; tidak diperlukan.
+
+### Diagnosa cepat DB
+
+Setelah deploy terbaru, cek dari browser/terminal:
+
+```bash
+curl -s https://<domain-vercel>/api/diag -H "x-setup-token: <ADMIN_SETUP_TOKEN>"
+```
+
+- `ok:true` → DB & skema beres.
+- `db_url_kind: "missing..."` → `TURSO_DATABASE_URL` belum diset di environment yang dipakai (Production/Preview).
+- `missing_tables` → jalankan `npm run db:init` (atau buka `/setup` setelah auto-init).
+- `error: 401/UNAUTHORIZED` → token Turso salah/kedaluwarsa.
+
+Lokal: `npm run db:check` (memakai `.env` atau env yang diexport).

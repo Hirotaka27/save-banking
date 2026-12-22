@@ -20,7 +20,7 @@ export function db(): Client {
 }
 
 export async function ensureDb(): Promise<void> {
-  if (!dbUrl().startsWith('file:')) return;
+  // Idempotent (CREATE TABLE IF NOT EXISTS): aman untuk lokal maupun Turso remote.
   store.schemaReady ??= db().executeMultiple(schemaSql).catch((err) => {
     store.schemaReady = undefined;
     throw err;

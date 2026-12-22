@@ -10,7 +10,8 @@
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",
-    "db:init": "node scripts/db-init.mjs"
+    "db:init": "node scripts/db-init.mjs",
+    "db:check": "node scripts/db-check.mjs"
   },
   "dependencies": {
     "@astrojs/vercel": "^12.0.3",

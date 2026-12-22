@@ -6,12 +6,14 @@ const CSP =
   "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
   "font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'";
 
-export const onRequest = defineMiddleware(async (_context, next) => {
-  try {
-    await ensureDb();
-  } catch (err) {
-    console.error('db init failed', err);
-    return new Response('Service unavailable', { status: 503 });
+export const onRequest = defineMiddleware(async (context, next) => {
+  if (context.url.pathname !== '/api/diag') {
+    try {
+      await ensureDb();
+    } catch (err) {
+      console.error('db init failed', err);
+      return new Response('Service unavailable', { status: 503 });
+    }
   }
   const res = await next();
   res.headers.set('X-Content-Type-Options', 'nosniff');
