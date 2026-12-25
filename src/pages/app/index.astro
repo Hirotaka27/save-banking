@@ -1,0 +1,123 @@
+---
+import UserLayout from '../../layouts/UserLayout.astro';
+import UserTransactionList from '../../components/UserTransactionList.astro';
+import { formatMoney, formatNumber } from '../../lib/format';
+import { listTransactions, todayTransactionSummary } from '../../lib/transactions';
+import { syncWebDevice } from '../../lib/user-app';
+import { getUserSession } from '../../lib/user-session';
+
+const session = await getUserSession(Astro.request);
+if (!session) return Astro.redirect('/app/pair');
+
+const ok = Astro.url.searchParams.get('ok');
+const error = Astro.url.searchParams.get('error');
+const okMessage: Record<string, string> = {
+  paired: 'Perangkat berhasil terhubung. Selamat mencatat pengeluaran!',
+  transaction: 'Pengeluaran berhasil dicatat.',
+};
+const okText = ok ? okMessage[ok] || '' : '';
+
+const now = Date.now();
+const state = await syncWebDevice(session.device, now);
+const recent = await listTransactions(session.device.id, 5);
+const today = await todayTransactionSummary(now, session.device.id);
+const progressClass = state.percentage >= 100 ? 'danger' : state.percentage >= 75 ? 'warn' : '';
+const greeting = state.owner_label || session.device.name;
+---
+
+<UserLayout title="Beranda" authed deviceName={session.device.name} csrf={session.csrf}>
+  <div class="u-page-head">
+    <h1>Halo, {greeting}</h1>
+    <p>Pantau pengeluaran dan sisa limit harianmu.</p>
+  </div>
+
+  {error && <p class="u-alert error">{error}</p>}
+  {okText && <p class="u-alert ok">{okText}</p>}
+
+  <section class="u-card u-hero" aria-label="Ringkasan limit harian">
+    <div class="u-hero-top">
+      <div>
+        <div class="u-hero-label" data-state="hero-label">
+          {state.locked ? 'Limit hari ini tercapai' : 'Sisa limit hari ini'}
+        </div>
+        <div class="u-hero-amount" data-state="remaining">{formatMoney(state.remaining, state.currency)}</div>
+        <div class="u-hero-sub">
+          Terpakai <span data-state="today-total">{formatMoney(state.today_total, state.currency)}</span>
+          dari <span data-state="limit">{formatMoney(state.daily_limit, state.currency)}</span>
+        </div>
+      </div>
+      <span class:list={['u-badge', state.locked ? 'danger' : 'ok']} data-state="locked-badge">
+        {state.locked ? 'Limit tercapai' : 'Aman'}
+      </span>
+    </div>
+    <div class="u-hero-progress">
+      <div
+        class:list={['u-progress', progressClass]}
+        role="progressbar"
+        aria-label="Pemakaian limit hari ini"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={state.percentage}
+        data-state="progress"
+      >
+        <span style={`width:${state.percentage}%`} data-state="progress-bar"></span>
+      </div>
+      <div class="u-hero-foot">
+        <span data-state="pct">{state.percentage}% terpakai</span>
+        <span>Reset otomatis 00.00 WIB</span>
+      </div>
+    </div>
+  </section>
+
+  <div class="u-alert warn" data-state="locked-alert" hidden={!state.locked}>
+    <strong>Limit harian sudah habis.</strong>
+    Pengeluaran tetap bisa dicatat. Sisa limit kembali normal otomatis besok pukul 00.00 WIB.
+  </div>
+
+  {state.active_override && (
+    <div class="u-alert info">
+      <strong>Izin admin sedang aktif.</strong>
+      Limit harian dilonggarkan sementara{state.active_override.expires_at ? ` sampai ${new Date(state.active_override.expires_at).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })}` : ''}.
+    </div>
+  )}
+
+  <div class="u-quick-grid">
+    <a class="u-quick primary" href="/app/transactions/new">
+      <span class="u-quick-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      </span>
+      <span>
+        <strong>Catat Pengeluaran</strong>
+        <small>Input manual cepat</small>
+      </span>
+    </a>
+    <a class="u-quick" href="/app/history">
+      <span class="u-quick-ico" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/></svg>
+      </span>
+      <span>
+        <strong>Riwayat</strong>
+        <small>{today.count} transaksi hari ini</small>
+      </span>
+    </a>
+  </div>
+
+  <section class="u-card">
+    <div class="u-card-head">
+      <div>
+        <h2>Pengeluaran Terbaru</h2>
+        <p>Terpakai {formatMoney(state.today_total, state.currency)} hari ini · {formatNumber(state.percentage)}% dari limit</p>
+      </div>
+      {recent.length > 0 && <a class="u-link-more" href="/app/history">Lihat semua</a>}
+    </div>
+    {recent.length === 0 ? (
+      <div class="u-empty">
+        <strong>Belum ada pengeluaran</strong>
+        Catat pengeluaran pertamamu hari ini agar sisa limit terpantau.
+        <div><a class="u-btn" href="/app/transactions/new">Catat Pengeluaran</a></div>
+      </div>
+    ) : (
+      <UserTransactionList transactions={recent} />
+    )}
+  </section>
+</UserLayout>

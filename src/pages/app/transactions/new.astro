@@ -1,0 +1,80 @@
+---
+import UserLayout from '../../../layouts/UserLayout.astro';
+import { formatMoney } from '../../../lib/format';
+import { syncWebDevice } from '../../../lib/user-app';
+import { getUserSession } from '../../../lib/user-session';
+
+const session = await getUserSession(Astro.request);
+if (!session) return Astro.redirect('/app/pair');
+
+const error = Astro.url.searchParams.get('error');
+const state = await syncWebDevice(session.device, Date.now());
+---
+
+<UserLayout title="Catat Pengeluaran" authed deviceName={session.device.name} csrf={session.csrf}>
+  <div class="u-page-head">
+    <a class="u-back" href="/app">← Beranda</a>
+    <h1>Catat Pengeluaran</h1>
+    <p>Masukkan nominal pengeluaran yang baru kamu lakukan.</p>
+  </div>
+
+  {error && <p class="u-alert error">{error}</p>}
+
+  {state.locked && (
+    <div class="u-alert warn">
+      <strong>Limit harian sudah tercapai.</strong>
+      Kamu tetap bisa mencatat pengeluaran. Limit kembali normal otomatis besok pukul 00.00 WIB.
+    </div>
+  )}
+
+  <section class="u-card">
+    <form method="post" action="/api/user/transactions">
+      <input type="hidden" name="csrf" value={session.csrf} />
+
+      <div class="u-field">
+        <label for="amount">Nominal</label>
+        <div class="u-amount-wrap">
+          <span class="u-amount-prefix" aria-hidden="true">Rp</span>
+          <input
+            id="amount"
+            name="amount"
+            type="text"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="25000"
+            data-amount-input
+            required
+          />
+        </div>
+        <div class="u-chips" aria-label="Nominal cepat">
+          <button type="button" class="u-chip-btn" data-amount-chip="10000">10.000</button>
+          <button type="button" class="u-chip-btn" data-amount-chip="25000">25.000</button>
+          <button type="button" class="u-chip-btn" data-amount-chip="50000">50.000</button>
+          <button type="button" class="u-chip-btn" data-amount-chip="100000">100.000</button>
+        </div>
+        <p class="hint">Sisa limit saat ini {formatMoney(state.remaining, state.currency)} dari {formatMoney(state.daily_limit, state.currency)}.</p>
+      </div>
+
+      <div class="u-field">
+        <label for="merchant">Merchant / keterangan</label>
+        <input id="merchant" name="merchant" type="text" maxlength="120" placeholder="Contoh: Kopi Kenangan" autocomplete="off" />
+      </div>
+
+      <div class="u-row">
+        <div class="u-field">
+          <label for="source_app">Aplikasi sumber (opsional)</label>
+          <input id="source_app" name="source_app" type="text" maxlength="160" placeholder="Contoh: GoPay / BRImo" autocomplete="off" />
+        </div>
+        <div class="u-field">
+          <label for="category">Kategori (opsional)</label>
+          <input id="category" name="category" type="text" maxlength="40" placeholder="Makan, Transportasi, dll" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="u-actions stack-mobile">
+        <button class="u-btn block lg" type="submit">Simpan Pengeluaran</button>
+        <a class="u-btn ghost block" href="/app">Batal</a>
+      </div>
+    </form>
+  </section>
+</UserLayout>

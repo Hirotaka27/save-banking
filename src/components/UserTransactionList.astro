@@ -1,0 +1,25 @@
+---
+import { formatDate, formatMoney } from '../lib/format';
+import { sourceLabel, type TransactionWithDevice } from '../lib/transactions';
+
+interface Props {
+  transactions: TransactionWithDevice[];
+}
+const { transactions } = Astro.props;
+---
+
+<ul class="u-list">
+  {transactions.map((t) => (
+    <li>
+      <span class="u-tx-ico" aria-hidden="true">Rp</span>
+      <div class="u-tx-main">
+        <strong>{t.merchant || t.source_app || 'Pengeluaran'}</strong>
+        <div class="u-tx-meta">
+          {formatDate(t.occurred_at)}{t.category ? ` · ${t.category}` : ''}{t.merchant && t.source_app ? ` · ${t.source_app}` : ''}
+        </div>
+        {(t.source === 'manual' || t.source === 'admin') && <span class="u-tx-tag">{sourceLabel(t.source)}</span>}
+      </div>
+      <div class="u-tx-amount">{formatMoney(t.amount, t.currency)}</div>
+    </li>
+  ))}
+</ul>

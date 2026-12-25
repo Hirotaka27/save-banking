@@ -1,0 +1,57 @@
+---
+import UserLayout from '../../layouts/UserLayout.astro';
+import UserTransactionList from '../../components/UserTransactionList.astro';
+import { formatMoney } from '../../lib/format';
+import { listTransactions, todayTransactionSummary } from '../../lib/transactions';
+import { syncWebDevice } from '../../lib/user-app';
+import { getUserSession } from '../../lib/user-session';
+
+const session = await getUserSession(Astro.request);
+if (!session) return Astro.redirect('/app/pair');
+
+const now = Date.now();
+const state = await syncWebDevice(session.device, now);
+const transactions = await listTransactions(session.device.id, 100);
+const today = await todayTransactionSummary(now, session.device.id);
+---
+
+<UserLayout title="Riwayat" authed deviceName={session.device.name} csrf={session.csrf}>
+  <div class="u-page-head">
+    <h1>Riwayat Pengeluaran</h1>
+    <p>Semua pengeluaran yang tercatat untuk perangkat ini.</p>
+  </div>
+
+  <section class="u-card">
+    <div class="u-card-head">
+      <div>
+        <h2>Ringkasan Hari Ini</h2>
+        <p>{today.count} transaksi · {transactions.length} catatan ditampilkan</p>
+      </div>
+      <span class:list={['u-badge light', { danger: state.locked }]}>{state.locked ? 'Limit tercapai' : 'Aman'}</span>
+    </div>
+    <div class="u-meta-list">
+      <div class="u-meta-row"><span>Total hari ini</span><span>{formatMoney(state.today_total, state.currency)}</span></div>
+      <div class="u-meta-row"><span>Sisa limit</span><span>{formatMoney(state.remaining, state.currency)}</span></div>
+      <div class="u-meta-row"><span>Limit harian</span><span>{formatMoney(state.daily_limit, state.currency)}</span></div>
+    </div>
+  </section>
+
+  <section class="u-card">
+    <div class="u-card-head">
+      <div>
+        <h2>Semua Catatan</h2>
+        <p>Maksimal 100 transaksi terbaru.</p>
+      </div>
+      <a class="u-btn small" href="/app/transactions/new">+ Catat</a>
+    </div>
+    {transactions.length === 0 ? (
+      <div class="u-empty">
+        <strong>Belum ada riwayat</strong>
+        Pengeluaran yang kamu catat akan muncul di sini.
+        <div><a class="u-btn" href="/app/transactions/new">Catat Pengeluaran</a></div>
+      </div>
+    ) : (
+      <UserTransactionList transactions={transactions} />
+    )}
+  </section>
+</UserLayout>

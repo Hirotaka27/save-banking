@@ -82,15 +82,20 @@ export function parseTargets(raw: string | null | undefined): TargetApp[] {
   }
 }
 
+export async function getDeviceByTokenValue(token: string): Promise<DeviceRow | null> {
+  if (!/^sb_[A-Za-z0-9_-]+$/.test(token)) return null;
+  const hash = signDeviceToken(token);
+  return one<DeviceRow>(
+    "SELECT * FROM devices WHERE device_token_hash = ? AND status = 'active'",
+    [hash],
+  );
+}
+
 export async function getDeviceByToken(request: Request): Promise<DeviceRow> {
   const header = request.headers.get('authorization') || '';
   const match = /^Bearer\s+(sb_[A-Za-z0-9_-]+)$/.exec(header);
   if (!match) throw new HttpError(401, 'Token device tidak valid');
-  const hash = signDeviceToken(match[1]);
-  const device = await one<DeviceRow>(
-    "SELECT * FROM devices WHERE device_token_hash = ? AND status = 'active'",
-    [hash],
-  );
+  const device = await getDeviceByTokenValue(match[1]);
   if (!device) throw new HttpError(401, 'Token device tidak valid');
   return device;
 }

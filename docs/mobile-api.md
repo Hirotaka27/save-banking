@@ -1,10 +1,10 @@
 # Mobile API & Perilaku Device
 
-Base URL: domain Vercel (mis. `https://savebanking.vercel.app`).
+Base URL: domain Vercel. Aplikasi web pengguna tersedia di `/app` (pairing di `/app/pair`).
 
 ## Alur pairing
 
-1. Admin membuat device di dashboard → kode pairing tampil sekali (10 karakter, TTL 10 menit).
+1. Admin membuat device di dashboard → kode pairing tampil sekali (10 karakter, TTL 10 menit). Kode yang sama bisa dipakai di aplikasi mobile (`POST /api/device/pair`) atau di aplikasi web pengguna (`/app/pair`).
 2. App memanggil `POST /api/device/pair`:
 
 ```json
@@ -29,6 +29,8 @@ Respons `200`:
 ```
 
 Simpan `device_token` di Android Keystore / iOS Keychain. Kirim sebagai `Authorization: Bearer <device_token>`.
+
+Pairing ulang (web atau mobile) mengganti `device_token_hash` dengan token baru dan membuat token lama langsung tidak berlaku. Kode pairing selalu sekali pakai. Aplikasi web pengguna memakai cookie `sb_user` terenkripsi `HttpOnly` di server, sehingga `device_token` tidak pernah diekspos ke JavaScript browser.
 
 ## Endpoint device
 

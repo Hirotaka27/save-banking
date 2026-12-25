@@ -4,12 +4,13 @@ Sistem pembatas pengeluaran harian untuk device keluarga:
 
 - **Android**: blokir otomatis m-banking/e-wallet saat limit harian habis (rencana mobile: AccessibilityService + overlay + DeviceAdmin), lalu user minta verifikasi admin.
 - **iOS**: gate via Shortcuts Automation (rencana mobile: pengecekan state + layar gate).
-- **Repo ini**: backend relay + dashboard admin (Astro SSR di Vercel, database Turso). **Data transaksi tidak disimpan di server** — hanya `devices`, `limits`, `override_requests`, `audit_log`, `admins`, `admin_sessions`, `rate_limits`.
+- **Repo ini**: backend relay + dashboard admin + **aplikasi web pengguna (`/app`, PWA mobile-first)** di Astro SSR Vercel dengan database Turso. Transaksi manual dari web disimpan di server agar total dan limit harian tersinkron.
 
 ## Fitur backend
 
 - Auth admin: Argon2id, MFA TOTP wajib + backup code, sesi opaque server-side, rotasi sesi, CSRF, rate limit, lockout, audit log.
-- API device: pairing sekali pakai, token device 256-bit (hash HMAC di DB), heartbeat, minta override, konsumsi override.
+- API device: pairing sekali pakai (kode yang sama dipakai web dan mobile; pairing ulang mengganti token lama), token device 256-bit (hash HMAC di DB), heartbeat, minta override, konsumsi override.
+- Aplikasi web pengguna `/app`: pairing via kode admin, catat pengeluaran manual, dashboard sisa limit harian, status terkunci otomatis saat limit habis, reset otomatis 00.00 WIB, riwayat, akun, PWA installable Android/iOS. Sesi memakai cookie `HttpOnly` terenkripsi (token device tidak pernah sampai ke JavaScript).
 - Dashboard admin: daftar device, approve/reject override (timed unlock / 1 transaksi), edit limit, mode blokir (`bounce`/`strict`), jeda, daftar app target (JSON), pairing code, revoke.
 - Header keamanan, CSP ketat di production, HSTS, error generik tanpa stack trace.
 
@@ -48,7 +49,9 @@ Contoh variabel acak: `openssl rand -base64 48`, `openssl rand -hex 32`.
 
 ```
 src/lib/            auth, db, http, security, device, guard
-src/pages/          halaman dashboard
+src/pages/          halaman dashboard admin + /app (pengguna)
+src/pages/api/user/ endpoint web pengguna (cookie HttpOnly + CSRF)
+src/layouts/UserLayout.astro  layout PWA mobile-first dengan bottom navigation
 src/pages/api/      admin/* dan device/*
 src/middleware.ts   inisialisasi schema lokal + header keamanan
 db/schema.sql       skema Turso/libSQL
@@ -64,6 +67,7 @@ docs/               security.md, mobile-api.md
 ## Status
 
 Backend + dashboard + keamanan: **selesai & teruji end-to-end** (pairing → heartbeat → request → approve → aktif → konsumsi → audit).
+Aplikasi web pengguna `/app`: **MVP selesai** — pairing, catat pengeluaran manual, sisa limit, status terkunci otomatis, reset harian otomatis, riwayat, akun, PWA. Fitur blokir aplikasi otomatis dan permintaan verifikasi admin di web belum termasuk.
 Aplikasi mobile (KMP/CMP + native blocking Android + Shortcuts Gate iOS): **fase berikutnya** mengikuti kontrak di `docs/mobile-api.md`.
 
 ## Troubleshooting deploy Vercel
@@ -117,6 +121,25 @@ DELETE FROM admin_sessions;
 DELETE FROM admins;
 ```
 Lalu jalankan seed lagi atau buka `/setup`.
+
+## Aplikasi Web Pengguna (`/app`)
+
+Aplikasi web mobile-first yang bisa dipasang sebagai PWA di Android/iOS:
+
+- `/app/pair` — masukkan kode pairing dari admin (kode yang sama dengan aplikasi mobile). Sesi disimpan di cookie `sb_user` yang terenkripsi, `HttpOnly`, `SameSite=Strict`, berlaku 30 hari. Token device asli tidak pernah dikirim ke browser.
+- `/app` — beranda: sisa limit hari ini, total terpakai, progress bar, status **Aman** / **Limit tercapai**, peringatan otomatis saat limit habis, transaksi terbaru. Status kembali normal otomatis saat ganti hari (00.00 WIB) atau jika ada override admin yang masih aktif.
+- `/app/transactions/new` — catat pengeluaran manual (nominal, merchant, aplikasi sumber, kategori).
+- `/app/history` — riwayat hingga 100 transaksi terbaru untuk perangkat tersebut.
+- `/app/account` — info perangkat, panduan install PWA Android (Chrome) / iPhone (Safari), dan keluar dari browser.
+- Menu bawah pengguna: **Beranda, Catat, Riwayat, Akun**. Admin juga bisa membuka tautan **Aplikasi Pengguna** di sidebar / halaman login.
+- Endpoint `/api/user/*`: `pair`, `state`, `heartbeat`, `transactions`, `logout`. Semua POST wajib origin same-site + CSRF; API mengembalikan `Cache-Control: no-store`.
+- Service worker `/app-sw.js` hanya meng-cache aset statis dan menampilkan halaman offline; halaman terautentikasi dan API tidak di-cache.
+
+Catatan MVP: pemblokiran aplikasi lain (overlay/gate) dan tombol minta verifikasi admin **belum ada di web**; keduanya menyusul di aplikasi native Android/iOS. Pengguna tetap bisa mencatat pengeluaran saat limit sudah terlampaui; status terkunci tetap dihitung server.
+
+### Alur pairing ulang
+
+Admin membuat kode pairing baru dari halaman perangkat. Saat user berhasil pairing (web atau mobile), token lama otomatis diganti dan sesi lama tidak berlaku lagi. Kode pairing bersifat sekali pakai dan kedaluwarsa 10 menit.
 
 ## Dashboard admin SaveBank
 

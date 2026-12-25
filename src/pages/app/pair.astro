@@ -1,0 +1,62 @@
+---
+import UserLayout from '../../layouts/UserLayout.astro';
+import { getUserSession } from '../../lib/user-session';
+
+const session = await getUserSession(Astro.request);
+if (session) return Astro.redirect('/app');
+
+const error = Astro.url.searchParams.get('error');
+const ok = Astro.url.searchParams.get('ok') === 'logged_out';
+---
+
+<UserLayout title="Pairing Perangkat" authed={false} nav={false}>
+  <h1>Hubungkan Perangkat</h1>
+  <p class="sub">Masukkan kode pairing dari admin untuk mulai mencatat pengeluaran di web SaveBanking.</p>
+
+  {error && <p class="u-alert error">{error}</p>}
+  {ok && <p class="u-alert ok">Kamu sudah keluar dari browser ini.</p>}
+
+  <form method="post" action="/api/user/pair">
+    <div class="u-field">
+      <label for="code">Kode pairing</label>
+      <input
+        id="code"
+        name="code"
+        class="pair-code-input"
+        type="text"
+        inputmode="text"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        maxlength="11"
+        placeholder="ABCDE-12345"
+        data-pairing-code
+        required
+      />
+      <p class="hint">10 karakter dari halaman perangkat admin. Boleh dengan atau tanpa tanda hubung. Kode berlaku sekali dan kedaluwarsa dalam 10 menit.</p>
+    </div>
+    <button class="u-btn block lg" type="submit">Hubungkan &amp; Mulai</button>
+  </form>
+
+  <div class="u-note pair-note">
+    <strong>Belum punya kode?</strong> Minta admin membuat kode pairing untuk perangkatmu di dashboard SaveBanking.
+    Setelah terhubung, kamu bisa mencatat pengeluaran manual dan melihat sisa limit harian.
+  </div>
+
+  <div class="pair-links">
+    <a href="/login">Masuk sebagai admin</a>
+  </div>
+</UserLayout>
+
+<style>
+  .pair-code-input {
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-weight: 750;
+    font-size: 1.15rem;
+    text-align: center;
+  }
+  .pair-note { margin-top: 1rem; padding-top: 0.95rem; border-top: 1px solid var(--line-soft); }
+  .pair-links { margin-top: 0.9rem; text-align: center; font-size: 0.8rem; font-weight: 600; }
+</style>

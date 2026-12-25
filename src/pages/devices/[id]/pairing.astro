@@ -49,7 +49,7 @@ const pendingCount = Number(pendingRow?.c ?? 0);
   </div>
 
   {error && <p class="alert error">{error}</p>}
-  {code && isNew && <p class="alert ok">Perangkat berhasil dibuat. Masukkan kode pairing berikut di aplikasi mobile SaveBanking.</p>}
+  {code && isNew && <p class="alert ok">Perangkat berhasil dibuat. Masukkan kode pairing berikut di aplikasi mobile atau web SaveBanking.</p>}
 
   <section class="card pairing-card">
     {device.status !== 'active' ? (
@@ -67,7 +67,7 @@ const pendingCount = Number(pendingRow?.c ?? 0);
       <>
         <div class="code-hero">
           <span class="badge ok">Kode pairing baru</span>
-          <h2>Masukkan kode ini di aplikasi SaveBanking</h2>
+          <h2>Masukkan kode ini di SaveBanking</h2>
           <p class="muted">Kode berlaku sampai {formatDate(codeExpiresAt)} dan hanya ditampilkan sekali di halaman ini.</p>
           <div class="code-box" id="pairing-code" aria-label="Kode pairing">{formattedCode}</div>
           <div class="actions center-actions">
@@ -78,13 +78,13 @@ const pendingCount = Number(pendingRow?.c ?? 0);
 
         <div class="pairing-note">
           <strong>Ini bukan kode Google Authenticator.</strong>
-          Kode pairing dipakai untuk menghubungkan aplikasi mobile SaveBanking ke perangkat ini. Kode MFA/Google Authenticator hanya dipakai saat login admin dan diatur di halaman setup MFA.
+          Kode pairing dipakai untuk menghubungkan aplikasi mobile atau web SaveBanking ke perangkat ini. Kode MFA/Google Authenticator hanya dipakai saat login admin dan diatur di halaman setup MFA.
         </div>
 
         <ol class="pairing-steps">
-          <li>Buka aplikasi SaveBanking di HP pengguna.</li>
-          <li>Pilih menu pairing perangkat, lalu masukkan kode di atas (boleh dengan atau tanpa tanda hubung).</li>
-          <li>Setelah berhasil, kode ini otomatis tidak berlaku lagi.</li>
+          <li>Buka <a href="/app" target="_blank" rel="noopener">Aplikasi Pengguna (/app)</a> di browser HP pengguna, atau buka aplikasi mobile SaveBanking.</li>
+          <li>Masukkan kode pairing di atas (boleh dengan atau tanpa tanda hubung).</li>
+          <li>Setelah berhasil, kode ini otomatis tidak berlaku lagi dan perangkat langsung terhubung.</li>
         </ol>
       </>
     ) : (
@@ -95,7 +95,7 @@ const pendingCount = Number(pendingRow?.c ?? 0);
         <strong>Belum ada kode pairing yang ditampilkan</strong>
         <p>{pairingPending
           ? `Masih ada kode pairing aktif sampai ${formatDate(device.pairing_expires_at)}. Demi keamanan, kode lama tidak dapat ditampilkan ulang; buat kode baru jika perlu.`
-          : 'Buat kode pairing baru untuk menghubungkan perangkat dengan aplikasi mobile SaveBanking.'}</p>
+          : 'Buat kode pairing baru untuk menghubungkan perangkat dengan aplikasi mobile atau web SaveBanking.'}</p>
       </div>
     )}
 
@@ -107,7 +107,7 @@ const pendingCount = Number(pendingRow?.c ?? 0);
       </form>
     )}
 
-    <p class="muted pairing-foot">Catatan: membuat kode pairing baru tidak menghapus token lama sampai device berhasil pairing ulang; gunakan halaman Status untuk Revoke jika ingin memutus token lama.</p>
+    <p class="muted pairing-foot">Catatan: kode pairing baru akan menggantikan token lama setelah user berhasil pairing ulang; sesi lama otomatis tidak berlaku. Gunakan halaman Status untuk Revoke jika ingin memutus akses sekarang juga.</p>
     <div class="actions" style="margin-top:1rem">
       <a class="btn ghost" href={`/devices/${device.id}`}>Detail Perangkat</a>
       <a class="btn ghost" href={`/devices/${device.id}/status`}>Status Perangkat</a>

@@ -1,0 +1,103 @@
+---
+import UserLayout from '../../layouts/UserLayout.astro';
+import { formatMoney } from '../../lib/format';
+import { syncWebDevice } from '../../lib/user-app';
+import { getUserSession } from '../../lib/user-session';
+
+const session = await getUserSession(Astro.request);
+if (!session) return Astro.redirect('/app/pair');
+
+const state = await syncWebDevice(session.device, Date.now());
+const platformLabel = state.platform === 'ios' ? 'iPhone / iPad' : state.platform === 'android' ? 'Android' : state.platform;
+---
+
+<UserLayout title="Akun" authed deviceName={session.device.name} csrf={session.csrf}>
+  <div class="u-page-head">
+    <h1>Akun &amp; Perangkat</h1>
+    <p>Informasi perangkat yang terhubung dan panduan memasang aplikasi web.</p>
+  </div>
+
+  <section class="u-card">
+    <div class="u-card-head">
+      <div>
+        <h2>Perangkat Terhubung</h2>
+        <p>Sesi aktif di browser ini.</p>
+      </div>
+      <span class="u-badge light">Terhubung</span>
+    </div>
+    <div class="u-meta-list">
+      <div class="u-meta-row"><span>Nama perangkat</span><span>{session.device.name}</span></div>
+      <div class="u-meta-row"><span>Pemilik</span><span>{session.device.owner_label || '-'}</span></div>
+      <div class="u-meta-row"><span>Platform</span><span>{platformLabel}</span></div>
+      <div class="u-meta-row"><span>Limit harian</span><span>{formatMoney(state.daily_limit, state.currency)}</span></div>
+      <div class="u-meta-row"><span>Sisa limit hari ini</span><span>{formatMoney(state.remaining, state.currency)}</span></div>
+    </div>
+  </section>
+
+  <section class="u-card">
+    <div class="u-card-head">
+      <div>
+        <h2>Pasang di HP</h2>
+        <p>Pakai SaveBanking seperti aplikasi biasa dari layar utama.</p>
+      </div>
+    </div>
+    <button type="button" class="u-btn block" data-install-app hidden>Pasang Aplikasi</button>
+    <div class="u-install-grid">
+      <div>
+        <h3>Android (Chrome)</h3>
+        <ol class="u-steps">
+          <li>Buka menu <span class="u-kbd">⋮</span> di kanan atas browser.</li>
+          <li>Pilih <strong>Instal aplikasi</strong> atau <strong>Tambahkan ke layar utama</strong>.</li>
+          <li>Konfirmasi; ikon SaveBanking muncul di layar utama.</li>
+        </ol>
+      </div>
+      <div>
+        <h3>iPhone / iPad (Safari)</h3>
+        <ol class="u-steps">
+          <li>Ketuk tombol <strong>Bagikan</strong> di bawah browser.</li>
+          <li>Pilih <strong>Tambahkan ke Layar Utama</strong>.</li>
+          <li>Ketuk <strong>Tambah</strong>; ikon SaveBanking muncul di layar utama.</li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="u-card">
+    <div class="u-card-head">
+      <div>
+        <h2>Tentang Versi Web</h2>
+        <p>Fitur yang tersedia saat ini.</p>
+      </div>
+    </div>
+    <div class="u-alert info" style="margin-bottom:.75rem">
+      <strong>Fokus pencatatan pengeluaran.</strong>
+      Versi web mencatat pengeluaran manual dan menampilkan sisa limit harian. Jika limit habis, status terkunci dan sisa limit kembali normal otomatis pukul 00.00 WIB.
+    </div>
+    <p class="u-note">
+      Pemblokiran aplikasi otomatis dan permintaan verifikasi ke admin akan hadir di aplikasi Android/iOS nanti.
+      Versi web tidak dapat memblokir aplikasi lain di HP.
+    </p>
+  </section>
+
+  <section class="u-card">
+    <div class="u-card-head">
+      <div>
+        <h2>Keluar</h2>
+        <p>Hapus sesi SaveBanking dari browser ini.</p>
+      </div>
+    </div>
+    <form method="post" action="/api/user/logout">
+      <input type="hidden" name="csrf" value={session.csrf} />
+      <button class="u-btn ghost block" type="submit">Keluar dari Browser Ini</button>
+    </form>
+    <p class="u-note" style="margin-top:.65rem">Untuk memutus perangkat sepenuhnya, minta admin melakukan revoke. Kamu membutuhkan kode pairing baru untuk masuk lagi.</p>
+  </section>
+</UserLayout>
+
+<style>
+  .u-install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 0.9rem; }
+  [data-install-app] { margin-bottom: 0.9rem; }
+  @media (max-width: 600px) {
+    .u-install-grid { grid-template-columns: 1fr; gap: 0.85rem; }
+  }
+</style>
