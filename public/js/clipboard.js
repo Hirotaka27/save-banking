@@ -36,7 +36,9 @@
     button.addEventListener('click', async function () {
       var targetId = button.dataset.copyTarget || '';
       var target = document.getElementById(targetId);
-      var feedback = document.querySelector('[data-copy-feedback="' + targetId + '"]');
+      var feedback =
+        document.querySelector('[data-copy-feedback="' + targetId + '"]') ||
+        document.querySelector('[data-copy-feedback="global"]');
       var text = target && target.textContent ? target.textContent.trim() : '';
 
       if (!text || text === '-') {

@@ -1,10 +1,11 @@
 import type { APIRoute } from 'astro';
-import { hashPairingCode, newPairingCode, pairingHtml, PAIRING_TTL_MS } from '../../../../../lib/device-admin';
+import { hashPairingCode, newPairingCode, PAIRING_TTL_MS } from '../../../../../lib/device-admin';
 import { nowMs, one, run } from '../../../../../lib/db';
 import type { DeviceRow } from '../../../../../lib/device';
 import { apiError, readBody, redirect } from '../../../../../lib/http';
 import { assertCsrf, requireAdmin } from '../../../../../lib/guard';
 import { audit } from '../../../../../lib/security';
+import { PAIRING_REVEAL_COOKIE, revealCookie, sealReveal } from '../../../../../lib/reveal';
 
 export const POST: APIRoute = async ({ params, request }) => {
   try {
@@ -13,8 +14,8 @@ export const POST: APIRoute = async ({ params, request }) => {
     assertCsrf(session, request, body.csrf);
     const id = params.id || '';
     const device = await one<DeviceRow>('SELECT * FROM devices WHERE id = ?', [id]);
-    if (!device) return redirect('/?error=' + encodeURIComponent('Device tidak ditemukan.'));
-    if (device.status !== 'active') return redirect(`/devices/${id}?error=` + encodeURIComponent('Device tidak aktif.'));
+    if (!device) return redirect('/devices?error=' + encodeURIComponent('Perangkat tidak ditemukan.'));
+    if (device.status !== 'active') return redirect(`/devices/${id}/pairing?error=` + encodeURIComponent('Perangkat tidak aktif.'));
 
     const now = nowMs();
     const code = newPairingCode();
@@ -23,7 +24,15 @@ export const POST: APIRoute = async ({ params, request }) => {
       [hashPairingCode(code), now + PAIRING_TTL_MS, now, id],
     );
     await audit('admin', admin.id, 'device_pairing_code', 'device', id);
-    return pairingHtml(id, device.name, code, now + PAIRING_TTL_MS);
+    const res = redirect(`/devices/${id}/pairing`);
+    res.headers.append(
+      'Set-Cookie',
+      revealCookie(
+        PAIRING_REVEAL_COOKIE,
+        sealReveal({ adminId: admin.id, deviceId: id, name: device.name, code, exp: now + PAIRING_TTL_MS }),
+      ),
+    );
+    return res;
   } catch (err) {
     return apiError(err);
   }

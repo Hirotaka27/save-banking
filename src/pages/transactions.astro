@@ -42,6 +42,9 @@ const okText = ok ? okMessage[ok] || 'Berhasil.' : '';
       <h1>Riwayat Transaksi</h1>
       <p>Daftar pengeluaran yang tercatat dari perangkat. Aplikasi mobile mengirim otomatis saat notifikasi pembayaran terdeteksi.</p>
     </div>
+    <div class="actions">
+      <a class="btn" href="/transactions/new">+ Catat Transaksi Manual</a>
+    </div>
   </div>
 
   {error && <p class="alert error">{error}</p>}
@@ -105,51 +108,6 @@ const okText = ok ? okMessage[ok] || 'Berhasil.' : '';
   </section>
 
   <section class="card">
-    <details class="panel">
-      <summary>Catat pengeluaran manual (koreksi / testing)</summary>
-      {devices.length === 0 ? (
-        <p class="muted">Belum ada perangkat. Tambahkan perangkat terlebih dahulu di menu Perangkat &amp; Limit.</p>
-      ) : (
-        <form method="post" action="/api/admin/transactions">
-          <input type="hidden" name="csrf" value={session.session.csrf_token} />
-          <div class="row">
-            <div class="field">
-              <label for="tx_device">Perangkat / pengguna</label>
-              <select id="tx_device" name="device_id" required>
-                {devices.map((d) => (
-                  <option value={d.id} selected={selectedDevice?.id === d.id}>
-                    {d.name}{d.owner_label ? ` — ${d.owner_label}` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div class="field">
-              <label for="tx_amount">Nominal (Rp)</label>
-              <input id="tx_amount" name="amount" type="number" min="1" step="100" placeholder="25000" required />
-            </div>
-            <div class="field">
-              <label for="tx_merchant">Merchant / keterangan</label>
-              <input id="tx_merchant" name="merchant" maxlength="120" placeholder="Contoh: GoPay - Kopi Kenangan" />
-            </div>
-          </div>
-          <div class="row">
-            <div class="field">
-              <label for="tx_app">Aplikasi sumber</label>
-              <input id="tx_app" name="source_app" maxlength="160" placeholder="Contoh: GoPay / BRImo" />
-            </div>
-            <div class="field">
-              <label for="tx_category">Kategori (opsional)</label>
-              <input id="tx_category" name="category" maxlength="40" placeholder="Makan, Transportasi, dll" />
-            </div>
-            <div class="field" style="display:flex;align-items:flex-end">
-              <button class="btn dark" type="submit">Simpan Transaksi</button>
-            </div>
-          </div>
-          <p class="muted">Catatan manual ditandai sebagai "Koreksi admin" dan tidak menghapus deteksi otomatis dari aplikasi mobile.</p>
-        </form>
-      )}
-    </details>
-
     {transactions.length === 0 ? (
       <div class="empty">
         <strong>Belum ada transaksi</strong>

@@ -1,0 +1,117 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { getAdminSession } from '../../lib/auth';
+import { one } from '../../lib/db';
+import type { OverrideRow } from '../../lib/device';
+import { formatDate } from '../../lib/format';
+
+const session = await getAdminSession(Astro.request);
+if (!session) return Astro.redirect('/login');
+if (!session.session.full) return Astro.redirect('/setup-mfa');
+const { admin } = session;
+
+const id = Astro.params.id || '';
+const requestRow = await one<
+  OverrideRow & {
+    device_name: string;
+    owner_label: string | null;
+    decided_by_email: string | null;
+  }
+>(
+  `SELECT o.*, d.name AS device_name, d.owner_label, a.email AS decided_by_email
+   FROM override_requests o
+   JOIN devices d ON d.id = o.device_id
+   LEFT JOIN admins a ON a.id = o.decided_by
+   WHERE o.id = ?`,
+  [id],
+);
+if (!requestRow) return Astro.redirect('/requests?error=' + encodeURIComponent('Permintaan izin tidak ditemukan.'));
+const error = Astro.url.searchParams.get('error');
+const pendingRow = await one<{ c: number }>(
+  "SELECT COUNT(*) AS c FROM override_requests WHERE status = 'pending'",
+);
+const pendingCount = Number(pendingRow?.c ?? 0);
+---
+
+<Layout title="Tinjau Permintaan Izin" email={admin.email} csrf={session.session.csrf_token} pending={pendingCount}>
+  <div class="page-head">
+    <div>
+      <p class="muted" style="margin-bottom:.35rem"><a href="/requests">← Kembali ke Permintaan Izin</a></p>
+      <h1>Tinjau Permintaan Izin</h1>
+      <p>{requestRow.device_name} · {requestRow.owner_label || 'Tanpa label pemilik'}</p>
+    </div>
+    <div class="actions">
+      <span class={`badge ${requestRow.status === 'pending' ? 'pending' : requestRow.status === 'approved' ? 'ok' : 'muted'}`}>{requestRow.status}</span>
+    </div>
+  </div>
+
+  {error && <p class="alert error">{error}</p>}
+
+  <section class="card">
+    <div class="table-wrap">
+      <table>
+        <tbody>
+          <tr><th style="width:220px">Perangkat / Pengguna</th><td><a href={`/devices/${requestRow.device_id}`}>{requestRow.device_name}</a> · {requestRow.owner_label || '-'}</td></tr>
+          <tr><th>Alasan</th><td>{requestRow.reason}</td></tr>
+          <tr><th>Dibuat</th><td>{formatDate(requestRow.created_at)}</td></tr>
+          <tr><th>Status</th><td>{requestRow.status}</td></tr>
+          {requestRow.status === 'approved' && (
+            <>
+              <tr><th>Scope</th><td>{requestRow.scope === 'one_transaction' ? '1 transaksi' : `${requestRow.duration_minutes} menit`}</td></tr>
+              <tr><th>Kedaluwarsa</th><td>{formatDate(requestRow.expires_at)}</td></tr>
+              <tr><th>Dipakai</th><td>{formatDate(requestRow.consumed_at)}</td></tr>
+            </>
+          )}
+          {requestRow.status !== 'pending' && (
+            <>
+              <tr><th>Diputuskan oleh</th><td>{requestRow.decided_by_email || '-'}</td></tr>
+              <tr><th>Diputuskan pada</th><td>{formatDate(requestRow.decided_at)}</td></tr>
+            </>
+          )}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {requestRow.status === 'pending' && (
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Keputusan Admin</h2>
+          <p>Setujui dengan durasi menit atau izin satu transaksi saja, atau tolak permintaan ini.</p>
+        </div>
+      </div>
+      <form method="post" action={`/api/admin/overrides/${requestRow.id}`}>
+        <input type="hidden" name="csrf" value={session.session.csrf_token} />
+        <input type="hidden" name="return_to" value="/requests" />
+        <div class="row">
+          <div class="field">
+            <label for="scope">Jenis izin</label>
+            <select id="scope" name="scope">
+              <option value="timed_unlock">Timed unlock (durasi menit)</option>
+              <option value="one_transaction">1 transaksi</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="duration_minutes">Durasi (menit, untuk timed unlock)</label>
+            <input id="duration_minutes" name="duration_minutes" type="number" min="1" max="1440" value="30" />
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn" type="submit" name="action" value="approve">Approve</button>
+          <button class="btn danger" type="submit" name="action" value="reject">Reject</button>
+          <a class="btn ghost" href="/requests">Batal</a>
+        </div>
+      </form>
+    </section>
+  )}
+
+  {requestRow.status !== 'pending' && (
+    <section class="card">
+      <p class="muted">Permintaan ini sudah diproses. Lihat riwayat lengkap di menu <a href="/history#permintaan-izin">Riwayat</a>.</p>
+      <div class="actions" style="margin-top:1rem">
+        <a class="btn" href="/requests">Kembali ke Permintaan Izin</a>
+      </div>
+    </section>
+  )}
+</Layout>

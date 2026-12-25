@@ -13,7 +13,7 @@ export const POST: APIRoute = async ({ params, request }) => {
     assertCsrf(session, request, body.csrf);
     const id = params.id || '';
     const device = await one<DeviceRow>('SELECT * FROM devices WHERE id = ?', [id]);
-    if (!device) return redirect('/?error=' + encodeURIComponent('Device tidak ditemukan.'));
+    if (!device) return redirect('/devices?error=' + encodeURIComponent('Perangkat tidak ditemukan.'));
 
     const action = body._action || 'update';
     const now = nowMs();
@@ -32,10 +32,10 @@ export const POST: APIRoute = async ({ params, request }) => {
       return redirect(`/devices/${id}?ok=${action}`);
     }
 
-    if (action !== 'update') return redirect(`/devices/${id}?error=` + encodeURIComponent('Aksi tidak dikenal.'));
+    if (action !== 'update') return redirect(`/devices/${id}/edit?error=` + encodeURIComponent('Aksi tidak dikenal.'));
 
     const input = validateDeviceInput({ ...body, platform: body.platform || device.platform });
-    if (!input.ok) return redirect(`/devices/${id}?error=` + encodeURIComponent(input.error));
+    if (!input.ok) return redirect(`/devices/${id}/edit?error=` + encodeURIComponent(input.error));
     const v = input.value;
     await run(
       'UPDATE devices SET name = ?, owner_label = ?, platform = ?, updated_at = ? WHERE id = ?',

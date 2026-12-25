@@ -2,7 +2,6 @@
 import Layout from '../layouts/Layout.astro';
 import { getAdminSession } from '../lib/auth';
 import { one } from '../lib/db';
-import { DEFAULT_TARGETS } from '../lib/device';
 import { listDevices } from '../lib/device-state';
 import { formatAgo, formatDate, formatNumber } from '../lib/format';
 
@@ -19,10 +18,11 @@ const pendingRow = await one<{ c: number }>(
   "SELECT COUNT(*) AS c FROM override_requests WHERE status = 'pending'",
 );
 const pendingCount = Number(pendingRow?.c ?? 0);
-const defaultTargets = JSON.stringify(DEFAULT_TARGETS, null, 2);
 
 const okMessage: Record<string, string> = {
   limit_updated: 'Batas harian berhasil diperbarui.',
+  revoke: 'Perangkat di-revoke dan token diputus.',
+  activate: 'Perangkat diaktifkan kembali.',
 };
 const okText = ok ? okMessage[ok] || 'Berhasil.' : '';
 
@@ -41,10 +41,10 @@ function progressClass(pct: number): string {
   <div class="page-head">
     <div>
       <h1>Perangkat &amp; Limit</h1>
-      <p>Kelola perangkat pengguna dan atur batas pengeluaran harian yang boleh dikeluarkan tiap pengguna.</p>
+      <p>Daftar perangkat pengguna. Tambah, edit, pairing, dan revoke dilakukan di halaman terpisah.</p>
     </div>
     <div class="actions">
-      <a class="btn" href="#tambah">+ Tambah Perangkat</a>
+      <a class="btn" href="/devices/new">+ Tambah Perangkat</a>
     </div>
   </div>
 
@@ -55,13 +55,14 @@ function progressClass(pct: number): string {
     <div class="card-head">
       <div>
         <h2>Daftar Perangkat ({devices.length})</h2>
-        <p>Ubah batas harian langsung dari kolom limit. Buka detail untuk pengaturan lengkap.</p>
+        <p>Buka detail untuk melihat ringkasan atau edit untuk mengubah pengaturan dan limit.</p>
       </div>
     </div>
     {devices.length === 0 ? (
       <div class="empty">
         <strong>Belum ada perangkat</strong>
-        Gunakan form di bawah untuk menambahkan perangkat dan membuat kode pairing.
+        Tambahkan perangkat pertama untuk mulai mengatur batas pengeluaran.
+        <div style="margin-top:.8rem"><a class="btn" href="/devices/new">Tambah Perangkat</a></div>
       </div>
     ) : (
       <div class="table-wrap">
@@ -71,9 +72,8 @@ function progressClass(pct: number): string {
               <th>Perangkat / Pengguna</th>
               <th>Status</th>
               <th>Pemakaian hari ini</th>
-              <th>Atur batas harian</th>
               <th>Terakhir aktif</th>
-              <th></th>
+              <th>Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -84,7 +84,7 @@ function progressClass(pct: number): string {
               return (
                 <tr id={`device-${d.id}`}>
                   <td>
-                    <div class="cell-main">{d.name}</div>
+                    <div class="cell-main"><a href={`/devices/${d.id}`}>{d.name}</a></div>
                     <div class="cell-sub">{d.owner_label || '-'} · {d.platform}</div>
                   </td>
                   <td>
@@ -108,20 +108,14 @@ function progressClass(pct: number): string {
                       <div class="usage-text">{formatNumber(total)} / {formatNumber(limit)} {d.currency || 'IDR'} · {pct}%</div>
                     </div>
                   </td>
-                  <td>
-                    <form method="post" action={`/api/admin/devices/${d.id}/limit`} class="quick-limit">
-                      <input type="hidden" name="csrf" value={session.session.csrf_token} />
-                      <input type="number" name="daily_limit" min="0" step="1000" value={limit} required aria-label={`Limit harian ${d.name}`} />
-                      <select name="currency" aria-label={`Mata uang ${d.name}`}>
-                        <option value="IDR" selected={(d.currency || 'IDR') === 'IDR'}>IDR</option>
-                        <option value="USD" selected={d.currency === 'USD'}>USD</option>
-                        <option value="SGD" selected={d.currency === 'SGD'}>SGD</option>
-                      </select>
-                      <button class="btn small dark" type="submit">Simpan</button>
-                    </form>
-                  </td>
                   <td class="muted nowrap">{formatAgo(d.last_seen_at)}</td>
-                  <td class="num"><a class="btn ghost small" href={`/devices/${d.id}`}>Detail</a></td>
+                  <td>
+                    <div class="actions">
+                      <a class="btn ghost small" href={`/devices/${d.id}`}>Detail</a>
+                      <a class="btn ghost small" href={`/devices/${d.id}/edit`}>Edit</a>
+                      <a class="btn ghost small" href={`/devices/${d.id}/pairing`}>Pairing</a>
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -129,64 +123,5 @@ function progressClass(pct: number): string {
         </table>
       </div>
     )}
-  </section>
-
-  <section class="card" id="tambah">
-    <div class="card-head">
-      <div>
-        <h2>Tambah Perangkat Baru</h2>
-        <p>Setelah disimpan, kode pairing 10 karakter akan ditampilkan sekali untuk dimasukkan di aplikasi mobile.</p>
-      </div>
-    </div>
-    <form method="post" action="/api/admin/devices">
-      <input type="hidden" name="csrf" value={session.session.csrf_token} />
-      <div class="row">
-        <div class="field">
-          <label for="name">Nama perangkat</label>
-          <input id="name" name="name" required maxlength="80" placeholder="Contoh: HP Anak" />
-        </div>
-        <div class="field">
-          <label for="owner_label">Pemilik / label pengguna</label>
-          <input id="owner_label" name="owner_label" maxlength="80" placeholder="Contoh: Budi" />
-        </div>
-        <div class="field">
-          <label for="platform">Platform</label>
-          <select id="platform" name="platform">
-            <option value="android">Android</option>
-            <option value="ios">iOS</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div class="field">
-          <label for="daily_limit">Batas harian (limit)</label>
-          <input id="daily_limit" name="daily_limit" type="number" min="0" step="1000" value="50000" required />
-        </div>
-        <div class="field">
-          <label for="currency">Mata uang</label>
-          <select id="currency" name="currency">
-            <option value="IDR">IDR</option>
-            <option value="USD">USD</option>
-            <option value="SGD">SGD</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="block_mode">Mode blokir</label>
-          <select id="block_mode" name="block_mode">
-            <option value="bounce">Bounce (default overlay)</option>
-            <option value="strict">Strict (kembali ke home)</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="grace_seconds">Jeda masuk (detik)</label>
-          <input id="grace_seconds" name="grace_seconds" type="number" min="0" max="5" value="0" required />
-        </div>
-      </div>
-      <div class="field">
-        <label for="target_packages">Daftar aplikasi target (JSON)</label>
-        <textarea id="target_packages" name="target_packages">{defaultTargets}</textarea>
-      </div>
-      <button class="btn" type="submit">Simpan &amp; Buat Kode Pairing</button>
-    </form>
   </section>
 </Layout>

@@ -56,7 +56,7 @@ function progressClass(pct: number): string {
     </div>
     <div class="actions">
       <a class="btn ghost" href="/transactions">Riwayat Transaksi</a>
-      <a class="btn" href="/devices#tambah">Tambah Perangkat</a>
+      <a class="btn" href="/devices/new">Tambah Perangkat</a>
     </div>
   </div>
 
@@ -129,7 +129,7 @@ function progressClass(pct: number): string {
                 <strong>{r.reason}</strong>
                 <div class="muted">{r.device_name}{r.owner_label ? ` · ${r.owner_label}` : ''} · {formatDate(r.created_at)}</div>
               </div>
-              <a class="btn small" href={`/requests#req-${r.id}`}>Tinjau</a>
+              <a class="btn small" href={`/requests/${r.id}`}>Tinjau</a>
             </li>
           ))}
         </ul>
@@ -181,7 +181,7 @@ function progressClass(pct: number): string {
       <div class="empty">
         <strong>Belum ada perangkat</strong>
         Tambahkan perangkat pertama untuk mulai mengatur batas pengeluaran.
-        <div style="margin-top:.8rem"><a class="btn" href="/devices#tambah">Tambah Perangkat</a></div>
+        <div style="margin-top:.8rem"><a class="btn" href="/devices/new">Tambah Perangkat</a></div>
       </div>
     ) : (
       <div class="table-wrap">

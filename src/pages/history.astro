@@ -1,0 +1,219 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getAdminSession } from '../lib/auth';
+import { all, one } from '../lib/db';
+import { formatDate } from '../lib/format';
+import { recentAudit } from '../lib/security';
+
+const session = await getAdminSession(Astro.request);
+if (!session) return Astro.redirect('/login');
+if (!session.session.full) return Astro.redirect('/setup-mfa');
+const { admin } = session;
+
+const error = Astro.url.searchParams.get('error');
+const deviceFilter = (Astro.url.searchParams.get('device') || '').trim();
+const deviceInfo = deviceFilter
+  ? await one<{ id: string; name: string; owner_label: string | null }>(
+      'SELECT id, name, owner_label FROM devices WHERE id = ?',
+      [deviceFilter],
+    )
+  : null;
+
+const auditRows = await recentAudit(200);
+const overrideRows = await all<{
+  id: string;
+  device_id: string;
+  device_name: string;
+  owner_label: string | null;
+  reason: string;
+  status: string;
+  scope: string | null;
+  duration_minutes: number | null;
+  expires_at: number | null;
+  consumed_at: number | null;
+  decided_by_email: string | null;
+  decided_at: number | null;
+  created_at: number;
+}>(
+  `SELECT o.*, d.name AS device_name, d.owner_label, a.email AS decided_by_email
+   FROM override_requests o
+   JOIN devices d ON d.id = o.device_id
+   LEFT JOIN admins a ON a.id = o.decided_by
+   WHERE o.status != 'pending' ${deviceFilter ? 'AND o.device_id = ?' : ''}
+   ORDER BY COALESCE(o.decided_at, o.created_at) DESC
+   LIMIT 100`,
+  deviceFilter ? [deviceFilter] : [],
+);
+const pendingRow = await one<{ c: number }>(
+  "SELECT COUNT(*) AS c FROM override_requests WHERE status = 'pending'",
+);
+const pendingCount = Number(pendingRow?.c ?? 0);
+
+const ACTION_LABELS: Record<string, string> = {
+  admin_setup: 'Setup admin',
+  admin_login_success: 'Login berhasil',
+  admin_login_failed: 'Login gagal',
+  admin_login_password_ok_mfa_pending: 'Password benar, menunggu MFA',
+  admin_login_mfa_failed: 'Verifikasi MFA gagal',
+  admin_login_throttled: 'Login dibatasi',
+  admin_login_locked: 'Login terkunci',
+  admin_backup_codes_viewed: 'Backup code dilihat',
+  admin_mfa_enabled: 'MFA diaktifkan',
+  admin_logout: 'Logout',
+  device_create: 'Perangkat dibuat',
+  device_update: 'Perangkat diperbarui',
+  device_limit_update: 'Limit diperbarui',
+  device_pairing_code: 'Kode pairing dibuat',
+  device_paired: 'Perangkat berhasil pairing',
+  device_revoke: 'Perangkat di-revoke',
+  device_activate: 'Perangkat diaktifkan',
+  override_approve: 'Permintaan izin disetujui',
+  override_reject: 'Permintaan izin ditolak',
+  override_request: 'Permintaan izin dibuat',
+  override_consumed: 'Izin digunakan',
+  transaction_manual_create: 'Transaksi manual dicatat',
+};
+
+function actionLabel(action: string): string {
+  return ACTION_LABELS[action] || action.replaceAll('_', ' ');
+}
+function actorBadge(actor: string): string {
+  if (actor === 'admin') return 'badge info';
+  if (actor === 'device') return 'badge ok';
+  return 'badge muted';
+}
+function statusBadge(status: string): string {
+  if (status === 'approved') return 'badge approved';
+  if (status === 'rejected') return 'badge rejected';
+  return 'badge muted';
+}
+---
+
+<Layout title="Riwayat" email={admin.email} csrf={session.session.csrf_token} pending={pendingCount}>
+  <div class="page-head">
+    <div>
+      <h1>Riwayat</h1>
+      <p>Semua aktivitas penting admin, perangkat, permintaan izin, keamanan, dan transaksi manual tercatat di menu ini.</p>
+    </div>
+    <div class="actions">
+      <a class="btn ghost" href="/requests">Permintaan Menunggu ({pendingCount})</a>
+      <a class="btn ghost" href="/transactions">Riwayat Transaksi</a>
+    </div>
+  </div>
+
+  {error && <p class="alert error">{error}</p>}
+
+  {deviceInfo && (
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Filter Riwayat Perangkat: {deviceInfo.name}</h2>
+          <p>Menampilkan riwayat keputusan izin untuk {deviceInfo.owner_label || 'perangkat ini'}. Daftar aktivitas di bawah tetap menampilkan semua aktivitas penting.</p>
+        </div>
+        <a class="btn ghost small" href="/history">Reset filter</a>
+      </div>
+    </section>
+  )}
+
+  <section class="card" id="aktivitas">
+    <div class="card-head">
+      <div>
+        <h2>Aktivitas Penting</h2>
+        <p>Jejak aktivitas admin, perangkat, dan sistem. Menampilkan 200 catatan terbaru. Backup code tidak disimpan di riwayat demi keamanan; yang dicatat adalah aktivitas pembuatan/penampilannya.</p>
+      </div>
+    </div>
+    {auditRows.length === 0 ? (
+      <div class="empty">
+        <strong>Belum ada catatan</strong>
+        Aktivitas admin dan perangkat akan tercatat otomatis di sini.
+      </div>
+    ) : (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>Aktor</th>
+              <th>Aksi</th>
+              <th>Target</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {auditRows.map((r) => (
+              <tr>
+                <td class="muted nowrap">{formatDate(r.created_at)}</td>
+                <td>
+                  <span class={actorBadge(r.actor_type)}>{r.actor_type}</span>
+                  {r.actor_id && <div class="cell-sub"><code>{r.actor_id}</code></div>}
+                </td>
+                <td><span class="cell-main">{actionLabel(r.action)}</span><div class="cell-sub"><code>{r.action}</code></div></td>
+                <td>
+                  {r.target_type || '-'}
+                  {r.target_id && <div class="cell-sub"><code>{r.target_id}</code></div>}
+                </td>
+                <td class="muted" style="max-width:280px;word-break:break-word">{r.meta || '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+
+  <section class="card" id="permintaan-izin">
+    <div class="card-head">
+      <div>
+        <h2>Riwayat Permintaan Izin</h2>
+        <p>Permintaan izin yang sudah diputuskan (setuju/tolak) oleh admin.</p>
+      </div>
+    </div>
+    {overrideRows.length === 0 ? (
+      <div class="empty">
+        <strong>Belum ada riwayat permintaan izin</strong>
+        Keputusan approve atau reject akan tercatat di sini.
+      </div>
+    ) : (
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Waktu</th>
+              <th>Pengguna / Perangkat</th>
+              <th>Alasan</th>
+              <th>Status</th>
+              <th>Detail</th>
+              <th>Diputuskan</th>
+            </tr>
+          </thead>
+          <tbody>
+            {overrideRows.map((o) => (
+              <tr>
+                <td class="muted nowrap">{formatDate(o.created_at)}</td>
+                <td>
+                  <div class="cell-main"><a href={`/devices/${o.device_id}`}>{o.device_name}</a></div>
+                  <div class="cell-sub">{o.owner_label || '-'}</div>
+                </td>
+                <td>{o.reason}</td>
+                <td><span class={statusBadge(o.status)}>{o.status}</span></td>
+                <td class="muted">
+                  {o.status === 'approved' && (
+                    <>
+                      {o.scope === 'one_transaction' ? '1 transaksi' : `${o.duration_minutes} menit`}
+                      {o.expires_at ? `, s/d ${formatDate(o.expires_at)}` : ''}
+                      {o.consumed_at ? `, dipakai ${formatDate(o.consumed_at)}` : ''}
+                    </>
+                  )}
+                </td>
+                <td class="muted">
+                  {o.decided_by_email || '-'}
+                  {o.decided_at ? <div class="cell-sub">{formatDate(o.decided_at)}</div> : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </section>
+</Layout>

@@ -13,7 +13,7 @@ const navItems = [
   { href: '/transactions', label: 'Transaksi', icon: 'list' },
   { href: '/requests', label: 'Permintaan Izin', icon: 'key', badge: pending },
   { href: '/devices', label: 'Perangkat & Limit', icon: 'phone' },
-  { href: '/audit', label: 'Audit Log', icon: 'shield' },
+  { href: '/history', label: 'Riwayat', icon: 'shield' },
 ];
 
 function isActive(href: string): boolean {
@@ -477,6 +477,29 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
     font-size: 0.82rem;
     color: var(--navy-800);
   }
+  .copy-row { display: flex; align-items: flex-start; gap: 0.5rem; }
+  .copy-row .secret { flex: 1 1 auto; min-width: 0; }
+  .copy-btn {
+    flex: none;
+    min-width: 68px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--navy-800);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .copy-btn:hover { background: var(--bg); border-color: #cbd5e1; }
+  .copy-btn:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+  .copy-btn.copied { background: var(--ok-bg); border-color: #a7f3d0; color: var(--ok); }
+  .copy-feedback { min-height: 1.1em; margin: 0.3rem 0 0.65rem; color: var(--muted); font-size: 0.74rem; }
+  .copy-feedback:empty { display: none; }
   hr { border: none; border-top: 1px solid var(--line-soft); margin: 1rem 0; }
 
   .progress { height: 7px; background: #e8eef7; border-radius: 999px; overflow: hidden; min-width: 110px; }

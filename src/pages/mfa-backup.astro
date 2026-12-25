@@ -1,0 +1,113 @@
+---
+import Layout from '../layouts/Layout.astro';
+import { getAdminSession, getCookie } from '../lib/auth';
+import { one } from '../lib/db';
+import { audit } from '../lib/security';
+import { MFA_BACKUP_COOKIE, clearRevealCookie, openReveal } from '../lib/reveal';
+import { formatDate } from '../lib/format';
+
+const session = await getAdminSession(Astro.request);
+if (!session) return Astro.redirect('/login');
+if (!session.session.full) return Astro.redirect('/setup-mfa');
+const { admin } = session;
+
+Astro.response.headers.append('Set-Cookie', clearRevealCookie(MFA_BACKUP_COOKIE));
+const raw = getCookie(Astro.request, MFA_BACKUP_COOKIE);
+const reveal = openReveal<{ adminId: string; codes: string[]; exp: number }>(raw);
+const valid =
+  Boolean(reveal) &&
+  reveal?.adminId === admin.id &&
+  Number(reveal?.exp) > Date.now() &&
+  Array.isArray(reveal?.codes) &&
+  reveal!.codes.length > 0;
+
+let codes: string[] = [];
+if (valid && reveal) {
+  codes = reveal.codes;
+  await audit('admin', admin.id, 'admin_backup_codes_viewed');
+}
+
+const pendingRow = await one<{ c: number }>(
+  "SELECT COUNT(*) FROM override_requests WHERE status = 'pending'",
+);
+const pendingCount = Number(pendingRow?.c ?? 0);
+---
+
+<Layout title="Backup Code MFA" email={admin.email} csrf={session.session.csrf_token} pending={pendingCount}>
+  <div class="page-head">
+    <div>
+      <h1>Backup Code MFA</h1>
+      <p>MFA berhasil diaktifkan. Simpan backup code berikut sebelum meninggalkan halaman ini.</p>
+    </div>
+  </div>
+
+  {valid ? (
+    <section class="card">
+      <p class="alert ok">MFA aktif. Setiap backup code hanya bisa dipakai sekali untuk login jika aplikasi authenticator tidak tersedia.</p>
+      <div class="card-head">
+        <div>
+          <h2>8 Backup Code</h2>
+          <p>Kode ditampilkan sekali di sini dan tidak disimpan dalam bentuk teks biasa.</p>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn small" data-copy-target="backup-all">Salin semua</button>
+        </div>
+      </div>
+      <pre id="backup-all" hidden>{codes.join('\n')}</pre>
+      <ul class="backup-list">
+        {codes.map((code, index) => (
+          <li>
+            <code id={`backup-${index}`}>{code}</code>
+            <button type="button" class="copy-btn" data-copy-target={`backup-${index}`} aria-label={`Salin backup code ${index + 1}`}>Salin</button>
+          </li>
+        ))}
+      </ul>
+      <p class="copy-feedback" data-copy-feedback="global" aria-live="polite"></p>
+      <p class="muted">Jangan bagikan kode ini. Jika hilang, backup code tidak dapat ditampilkan ulang.</p>
+      <div class="actions" style="margin-top:1.1rem">
+        <a class="btn" href="/">Lanjut ke Dashboard</a>
+        <a class="btn ghost" href="/history">Buka Riwayat</a>
+      </div>
+    </section>
+  ) : (
+    <section class="card">
+      <div class="empty">
+        <strong>Backup code sudah tidak tersedia</strong>
+        Demi keamanan, backup code hanya bisa ditampilkan sekali tepat setelah MFA diaktifkan{reveal?.exp ? ` (batas tampil ${formatDate(reveal.exp)})` : ''}.
+      </div>
+      <div class="actions" style="margin-top:1rem">
+        <a class="btn" href="/">Lanjut ke Dashboard</a>
+      </div>
+    </section>
+  )}
+  <script is:inline src="/js/clipboard.js" defer></script>
+</Layout>
+
+<style>
+  .backup-list {
+    list-style: none;
+    padding: 0;
+    margin: 0.75rem 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  .backup-list li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #f8fafc;
+  }
+  .backup-list code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.86rem;
+    color: var(--navy-800);
+  }
+  @media (max-width: 560px) {
+    .backup-list { grid-template-columns: 1fr; }
+  }
+</style>

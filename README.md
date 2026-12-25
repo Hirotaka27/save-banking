@@ -122,9 +122,10 @@ Lalu jalankan seed lagi atau buka `/setup`.
 
 Menu utama:
 - `/` Dashboard: ringkasan perangkat, total pengeluaran hari ini, permintaan izin terbaru, transaksi terbaru.
-- `/transactions` Riwayat transaksi: filter perangkat, sumber transaksi (notifikasi/otomatis/manual/admin), form catat pengeluaran manual untuk koreksi/testing.
-- `/requests` Permintaan izin: approve/reject dengan scope timed unlock atau 1 transaksi.
-- `/devices` Perangkat & Limit: atur batas harian per pengguna secara cepat, tambah perangkat + kode pairing.
-- `/audit` Audit log.
+- `/transactions` Riwayat transaksi: filter perangkat dan sumber transaksi; form catat pengeluaran manual dipisah di `/transactions/new`.
+- `/requests` Permintaan izin menunggu; keputusan approve/reject dilakukan di halaman terpisah `/requests/[id]`.
+- `/devices` Daftar perangkat. CRUD dipisah: `/devices/new` (tambah), `/devices/[id]` (detail), `/devices/[id]/edit` (edit + limit), `/devices/[id]/pairing` (kode pairing), `/devices/[id]/status` (revoke/aktifkan).
+- `/history` Riwayat terpusat: aktivitas penting (audit), keputusan permintaan izin, keamanan, dan transaksi manual. `/audit` dialihkan ke `/history`.
+- Sukses MFA menampilkan backup code di `/mfa-backup` dengan layout login; kode pairing tampil di halaman pairing dengan layout login.
 
 Deteksi pengeluaran otomatis tidak dilakukan server: aplikasi Android mendeteksi notifikasi pembayaran (NotificationListenerService) lalu mengirim ke `POST /api/device/transactions`. Detail lengkap ada di `docs/mobile-api.md`.

@@ -1,9 +1,8 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import { getAdminSession } from '../../lib/auth';
-import { all, one } from '../../lib/db';
-import type { DeviceRow, LimitRow, OverrideRow } from '../../lib/device';
-import { targetsPretty } from '../../lib/device-admin';
+import { one } from '../../lib/db';
+import { parseTargets, type DeviceRow, type LimitRow } from '../../lib/device';
 import { formatAgo, formatDate, formatNumber } from '../../lib/format';
 
 const session = await getAdminSession(Astro.request);
@@ -13,18 +12,12 @@ const { admin } = session;
 
 const id = Astro.params.id || '';
 const device = await one<DeviceRow>('SELECT * FROM devices WHERE id = ?', [id]);
-if (!device) return Astro.redirect('/?error=' + encodeURIComponent('Device tidak ditemukan.'));
+if (!device) return Astro.redirect('/devices?error=' + encodeURIComponent('Perangkat tidak ditemukan.'));
 const limit = await one<LimitRow>('SELECT * FROM limits WHERE device_id = ?', [id]);
-const overrides = await all<OverrideRow & { decided_by_email: string | null }>(
-  `SELECT o.*, a.email AS decided_by_email
-   FROM override_requests o LEFT JOIN admins a ON a.id = o.decided_by
-   WHERE o.device_id = ? ORDER BY o.created_at DESC LIMIT 50`,
-  [id],
-);
 const error = Astro.url.searchParams.get('error');
 const ok = Astro.url.searchParams.get('ok');
 const now = Date.now();
-const targetsText = targetsPretty(limit?.target_packages);
+const targets = parseTargets(limit?.target_packages);
 const paired = Boolean(device.token_prefix);
 const pairingPending = Boolean(device.pairing_expires_at && device.pairing_expires_at > now);
 const todayTotal = Number(device.today_total ?? 0);
@@ -33,15 +26,17 @@ const pct = dailyLimit <= 0 ? (todayTotal > 0 ? 100 : 0) : Math.min(100, Math.ro
 const progressClass = pct >= 100 ? 'progress danger' : pct >= 75 ? 'progress warn' : 'progress';
 const okMessage: Record<string, string> = {
   update: 'Pengaturan perangkat dan limit tersimpan.',
-  override_approve: 'Permintaan izin disetujui.',
-  override_reject: 'Permintaan izin ditolak.',
   revoke: 'Perangkat di-revoke dan token diputus.',
   activate: 'Perangkat diaktifkan kembali.',
 };
-const okText = ok ? okMessage[ok] || ok : '';
+const okText = ok ? okMessage[ok] || 'Berhasil.' : '';
+const pendingRow = await one<{ c: number }>(
+  "SELECT COUNT(*) AS c FROM override_requests WHERE status = 'pending'",
+);
+const pendingCount = Number(pendingRow?.c ?? 0);
 ---
 
-<Layout title={device.name} email={admin.email} csrf={session.session.csrf_token}>
+<Layout title={device.name} email={admin.email} csrf={session.session.csrf_token} pending={pendingCount}>
   <div class="page-head">
     <div>
       <p class="muted" style="margin-bottom:.35rem"><a href="/devices">← Kembali ke Perangkat &amp; Limit</a></p>
@@ -52,6 +47,9 @@ const okText = ok ? okMessage[ok] || ok : '';
       <span class={device.status === 'revoked' ? 'badge revoked' : device.locked ? 'badge locked' : 'badge free'}>
         {device.status === 'revoked' ? 'revoked' : device.locked ? 'terkunci' : 'aktif'}
       </span>
+      <a class="btn ghost small" href={`/devices/${device.id}/edit`}>Edit</a>
+      <a class="btn ghost small" href={`/devices/${device.id}/pairing`}>Pairing</a>
+      <a class="btn ghost small" href={`/devices/${device.id}/status`}>Status</a>
     </div>
   </div>
   {error && <p class="alert error">{error}</p>}
@@ -64,8 +62,8 @@ const okText = ok ? okMessage[ok] || ok : '';
         <p>Status perangkat dan pemakaian limit hari ini.</p>
       </div>
       <div class="actions">
-        <a class="btn ghost small" href="/transactions?device={device.id}">Riwayat Transaksi</a>
-        <a class="btn ghost small" href="/requests">Permintaan Izin</a>
+        <a class="btn ghost small" href={`/transactions?device=${device.id}`}>Riwayat Transaksi</a>
+        <a class="btn ghost small" href={`/history?device=${device.id}`}>Riwayat Perangkat</a>
       </div>
     </div>
     <div class="usage" style="margin-bottom:1rem">
@@ -79,139 +77,49 @@ const okText = ok ? okMessage[ok] || ok : '';
         <tbody>
           <tr><th style="width:220px">Pemilik</th><td>{device.owner_label || '-'}</td></tr>
           <tr><th>Platform</th><td>{device.platform}</td></tr>
+          <tr><th>Status</th><td>{device.status === 'revoked' ? 'revoked' : device.locked ? 'terkunci' : 'aktif'}</td></tr>
           <tr><th>Terakhir aktif</th><td>{formatDate(device.last_seen_at)} ({formatAgo(device.last_seen_at)})</td></tr>
           <tr><th>App version</th><td>{device.app_version || '-'}</td></tr>
           <tr><th>Token device</th><td>{paired ? <code>{device.token_prefix}…</code> : 'belum paired'}</td></tr>
           <tr><th>Pairing</th><td>{pairingPending ? `menunggu hingga ${formatDate(device.pairing_expires_at)}` : 'tidak aktif'}</td></tr>
+          <tr><th>Limit harian</th><td>{formatNumber(limit?.daily_limit ?? 0)} {limit?.currency ?? 'IDR'}</td></tr>
+          <tr><th>Mode blokir</th><td>{limit?.block_mode ?? 'bounce'} · jeda {limit?.grace_seconds ?? 0} detik</td></tr>
         </tbody>
       </table>
     </div>
-    <div class="actions" style="margin-top:1rem">
-      <form method="post" action={`/api/admin/devices/${device.id}/pairing-code`} class="inline-form">
-        <input type="hidden" name="csrf" value={session.session.csrf_token} />
-        <button class="btn" type="submit">{paired ? 'Buat kode pairing baru (ganti token)' : 'Buat kode pairing'}</button>
-      </form>
-      <form method="post" action={`/api/admin/devices/${device.id}`} class="inline-form">
-        <input type="hidden" name="csrf" value={session.session.csrf_token} />
-        {device.status === 'active' ? (
-          <>
-            <input type="hidden" name="_action" value="revoke" />
-            <button class="btn danger" type="submit">Revoke device</button>
-          </>
-        ) : (
-          <>
-            <input type="hidden" name="_action" value="activate" />
-            <button class="btn" type="submit">Aktifkan kembali</button>
-          </>
-        )}
-      </form>
-    </div>
-    <p class="muted" style="margin-top:0.75rem">Catatan: membuat kode pairing baru tidak menghapus token lama sampai device berhasil pairing ulang; gunakan Revoke untuk memutus token lama.</p>
-  </div>
-
-  <div class="card">
-    <h2>Pengaturan Limit &amp; Blokir</h2>
-    <form method="post" action={`/api/admin/devices/${device.id}`}>
-      <input type="hidden" name="csrf" value={session.session.csrf_token} />
-      <input type="hidden" name="_action" value="update" />
-      <div class="row">
-        <div>
-          <label for="name">Nama device</label>
-          <input id="name" name="name" value={device.name} required maxlength="80" />
-        </div>
-        <div>
-          <label for="owner_label">Pemilik / label</label>
-          <input id="owner_label" name="owner_label" value={device.owner_label || ''} maxlength="80" />
-        </div>
-        <div>
-          <label for="platform">Platform</label>
-          <select id="platform" name="platform">
-            <option value="android" selected={device.platform === 'android'}>android</option>
-            <option value="ios" selected={device.platform === 'ios'}>ios</option>
-          </select>
-        </div>
-      </div>
-      <div class="row">
-        <div>
-          <label for="daily_limit">Limit harian</label>
-          <input id="daily_limit" name="daily_limit" type="number" min="0" step="1000" value={limit?.daily_limit ?? 50000} required />
-        </div>
-        <div>
-          <label for="currency">Mata uang</label>
-          <input id="currency" name="currency" value={limit?.currency ?? 'IDR'} maxlength="3" required />
-        </div>
-        <div>
-          <label for="block_mode">Mode blokir</label>
-          <select id="block_mode" name="block_mode">
-            <option value="bounce" selected={(limit?.block_mode ?? 'bounce') === 'bounce'}>bounce (default)</option>
-            <option value="strict" selected={limit?.block_mode === 'strict'}>strict</option>
-          </select>
-        </div>
-        <div>
-          <label for="grace_seconds">Jeda masuk (detik)</label>
-          <input id="grace_seconds" name="grace_seconds" type="number" min="0" max="5" value={limit?.grace_seconds ?? 0} required />
-        </div>
-      </div>
-      <label for="target_packages">Daftar app target (JSON: name, android, ios)</label>
-      <textarea id="target_packages" name="target_packages">{targetsText}</textarea>
-      <button class="btn" type="submit">Simpan Pengaturan</button>
-    </form>
   </div>
 
   <div class="card">
     <div class="card-head">
       <div>
-        <h2>Riwayat Override</h2>
-        <p>Permintaan izin beserta keputusan admin.</p>
+        <h2>Aplikasi Target ({targets.length})</h2>
+        <p>Daftar aplikasi yang dipantau/diblokir untuk perangkat ini.</p>
       </div>
+      <a class="btn ghost small" href={`/devices/${device.id}/edit`}>Ubah di halaman Edit</a>
     </div>
-    {overrides.length === 0 && <p class="muted">Belum ada permintaan override.</p>}
-    {overrides.length > 0 && (
+    {targets.length === 0 ? (
+      <p class="muted">Belum ada aplikasi target.</p>
+    ) : (
       <div class="table-wrap">
         <table>
-          <thead>
-            <tr><th>Waktu</th><th>Alasan</th><th>Status</th><th>Detail</th><th>Aksi</th></tr>
-          </thead>
+          <thead><tr><th>Nama</th><th>Android package</th><th>iOS bundle</th></tr></thead>
           <tbody>
-            {overrides.map((o) => (
-              <tr>
-                <td class="muted">{formatDate(o.created_at)}</td>
-                <td>{o.reason}</td>
-                <td>
-                  <span class={`badge ${o.status === 'pending' ? 'pending' : o.status === 'approved' ? 'ok' : 'muted'}`}>{o.status}</span>
-                </td>
-                <td class="muted">
-                  {o.status === 'approved' && (
-                    <>
-                      {o.scope === 'one_transaction' ? '1 transaksi' : `${o.duration_minutes} menit`}
-                      {o.expires_at ? `, s/d ${formatDate(o.expires_at)}` : ''}
-                      {o.consumed_at ? `, dipakai ${formatDate(o.consumed_at)}` : ''}
-                      {o.decided_by_email ? ` oleh ${o.decided_by_email}` : ''}
-                    </>
-                  )}
-                  {o.status === 'rejected' && (
-                    <>{o.decided_by_email ? `oleh ${o.decided_by_email}` : ''} {formatDate(o.decided_at)}</>
-                  )}
-                </td>
-                <td>
-                  {o.status === 'pending' && (
-                    <form method="post" action={`/api/admin/overrides/${o.id}`} class="actions">
-                      <input type="hidden" name="csrf" value={session.session.csrf_token} />
-                      <select name="scope" class="input-sm" style="width:auto;margin:0">
-                        <option value="timed_unlock">Timed</option>
-                        <option value="one_transaction">1x</option>
-                      </select>
-                      <input name="duration_minutes" type="number" min="1" max="1440" value="30" class="input-sm" style="width:4.5rem;margin:0" />
-                      <button class="btn small" type="submit" name="action" value="approve">Approve</button>
-                      <button class="btn small danger" type="submit" name="action" value="reject">Reject</button>
-                    </form>
-                  )}
-                </td>
-              </tr>
+            {targets.map((t) => (
+              <tr><td>{t.name}</td><td><code>{t.android || '-'}</code></td><td><code>{t.ios || '-'}</code></td></tr>
             ))}
           </tbody>
         </table>
       </div>
     )}
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h2>Riwayat Penting</h2>
+        <p>Aktivitas pembuatan, perubahan, pairing, revoke, dan permintaan izin perangkat ini tercatat di menu Riwayat.</p>
+      </div>
+      <a class="btn small" href={`/history?device=${device.id}`}>Buka Riwayat</a>
+    </div>
   </div>
 </Layout>
