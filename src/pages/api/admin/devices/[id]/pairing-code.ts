@@ -7,6 +7,8 @@ import { assertCsrf, requireAdmin } from '../../../../../lib/guard';
 import { audit } from '../../../../../lib/security';
 import { PAIRING_REVEAL_COOKIE, revealCookie, sealReveal } from '../../../../../lib/reveal';
 
+export const GET: APIRoute = ({ params }) => redirect(`/devices/${params.id || ''}/pairing`);
+
 export const POST: APIRoute = async ({ params, request }) => {
   try {
     const { admin, session } = await requireAdmin(request, { full: true });

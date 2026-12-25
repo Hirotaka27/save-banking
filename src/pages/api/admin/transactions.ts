@@ -5,6 +5,8 @@ import { assertCsrf, requireAdmin } from '../../../lib/guard';
 import { audit } from '../../../lib/security';
 import { recordTransaction } from '../../../lib/transactions';
 
+export const GET: APIRoute = () => redirect('/transactions/new');
+
 export const POST: APIRoute = async ({ request }) => {
   try {
     const { admin, session } = await requireAdmin(request, { full: true });

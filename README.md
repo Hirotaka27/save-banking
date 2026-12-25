@@ -126,6 +126,8 @@ Menu utama:
 - `/requests` Permintaan izin menunggu; keputusan approve/reject dilakukan di halaman terpisah `/requests/[id]`.
 - `/devices` Daftar perangkat. CRUD dipisah: `/devices/new` (tambah), `/devices/[id]` (detail), `/devices/[id]/edit` (edit + limit), `/devices/[id]/pairing` (kode pairing), `/devices/[id]/status` (revoke/aktifkan).
 - `/history` Riwayat terpusat: aktivitas penting (audit), keputusan permintaan izin, keamanan, dan transaksi manual. `/audit` dialihkan ke `/history`.
-- Sukses MFA menampilkan backup code di `/mfa-backup` dengan layout login; kode pairing tampil di halaman pairing dengan layout login.
+- Setup MFA menampilkan QR code untuk dipindai Google Authenticator/aplikasi TOTP, plus tombol salin secret/URI dan tombol buka aplikasi Authenticator. Sukses MFA menampilkan backup code di `/mfa-backup` dengan layout login; kode pairing tampil di halaman pairing dengan layout login.
+- Navigasi memakai sidebar dengan tombol toggle: dapat diciutkan menjadi rail ikon di desktop, dan menjadi drawer dengan overlay di mobile/iOS (aman untuk safe-area dan `100dvh`).
+- Semua tombol salin memakai `/js/clipboard.js` (Clipboard API + fallback `execCommand` untuk Safari/iOS) yang dimuat global dari layout.
 
 Deteksi pengeluaran otomatis tidak dilakukan server: aplikasi Android mendeteksi notifikasi pembayaran (NotificationListenerService) lalu mengirim ke `POST /api/device/transactions`. Detail lengkap ada di `docs/mobile-api.md`.

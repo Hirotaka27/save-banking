@@ -6,23 +6,75 @@
         return true;
       }
     } catch {
-      // Fallback untuk browser/konteks yang menolak Clipboard API.
+      // Fallback untuk Safari/iOS atau browser yang menolak Clipboard API.
     }
 
     try {
       var textarea = document.createElement('textarea');
       textarea.value = text;
       textarea.setAttribute('readonly', '');
+      textarea.setAttribute('inputmode', 'none');
       textarea.style.position = 'fixed';
       textarea.style.top = '0';
-      textarea.style.left = '-9999px';
+      textarea.style.left = '0';
+      textarea.style.width = '2em';
+      textarea.style.height = '2em';
+      textarea.style.padding = '0';
+      textarea.style.border = 'none';
+      textarea.style.outline = 'none';
+      textarea.style.boxShadow = 'none';
+      textarea.style.background = 'transparent';
       textarea.style.opacity = '0';
+      textarea.style.fontSize = '16px';
       textarea.style.pointerEvents = 'none';
       document.body.appendChild(textarea);
-      textarea.focus();
-      textarea.select();
-      var ok = document.execCommand('copy');
-      textarea.remove();
+
+      try {
+        textarea.focus();
+        textarea.select();
+        if (typeof textarea.setSelectionRange === 'function') {
+          textarea.setSelectionRange(0, text.length);
+        }
+      } catch {
+        // Sebagian browser lama menolak fokus/selection pada elemen readonly.
+      }
+
+      var selected = false;
+      if (typeof document.createRange === 'function' && typeof window.getSelection === 'function') {
+        try {
+          var range = document.createRange();
+          range.selectNodeContents(textarea);
+          var selection = window.getSelection();
+          if (selection) {
+            selection.removeAllRanges();
+            selection.addRange(range);
+            selected = true;
+          }
+        } catch {
+          selected = false;
+        }
+      }
+
+      var ok = false;
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+
+      if (selected) {
+        try {
+          var clearSelection = window.getSelection();
+          if (clearSelection) clearSelection.removeAllRanges();
+        } catch {
+          // abaikan
+        }
+      }
+      try {
+        textarea.remove();
+      } catch {
+        // abaikan
+      }
       return ok;
     } catch {
       return false;

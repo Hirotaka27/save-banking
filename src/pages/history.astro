@@ -124,8 +124,12 @@ function statusBadge(status: string): string {
     </div>
     {auditRows.length === 0 ? (
       <div class="empty">
-        <strong>Belum ada catatan</strong>
-        Aktivitas admin dan perangkat akan tercatat otomatis di sini.
+        <strong>Belum ada catatan aktivitas</strong>
+        <p>Aktivitas admin, perangkat, keamanan, dan transaksi manual akan tercatat otomatis di sini.</p>
+        <div class="empty-actions">
+          <a class="btn ghost" href="/devices">Kelola Perangkat</a>
+          <a class="btn ghost" href="/transactions">Lihat Transaksi</a>
+        </div>
       </div>
     ) : (
       <div class="table-wrap">
@@ -171,7 +175,8 @@ function statusBadge(status: string): string {
     {overrideRows.length === 0 ? (
       <div class="empty">
         <strong>Belum ada riwayat permintaan izin</strong>
-        Keputusan approve atau reject akan tercatat di sini.
+        <p>Keputusan approve atau reject dari admin akan tercatat di sini setelah permintaan ditinjau.</p>
+        <div class="empty-actions"><a class="btn ghost" href="/requests">Buka Permintaan Menunggu</a></div>
       </div>
     ) : (
       <div class="table-wrap">

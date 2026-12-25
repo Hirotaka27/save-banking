@@ -6,6 +6,8 @@ import { apiError, readBody, redirect } from '../../../../../lib/http';
 import { assertCsrf, requireAdmin } from '../../../../../lib/guard';
 import { audit } from '../../../../../lib/security';
 
+export const GET: APIRoute = ({ params }) => redirect(`/devices/${params.id || ''}`);
+
 export const POST: APIRoute = async ({ params, request }) => {
   try {
     const { admin, session } = await requireAdmin(request, { full: true });

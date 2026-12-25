@@ -1,4 +1,5 @@
 ---
+import QRCode from 'qrcode';
 import Layout from '../layouts/Layout.astro';
 import { decryptSecret, getAdminSession, mfaUri } from '../lib/auth';
 
@@ -11,39 +12,122 @@ const error = Astro.url.searchParams.get('error');
 let setupError = '';
 let secret = '';
 let uri = '';
+let qrSvg = '';
 try {
   secret = decryptSecret(admin.mfa_secret_enc || '');
   uri = mfaUri(admin.email, secret);
+  if (uri) {
+    qrSvg = await QRCode.toString(uri, {
+      type: 'svg',
+      margin: 1,
+      width: 220,
+      errorCorrectionLevel: 'M',
+    });
+  }
 } catch {
   setupError = 'Secret MFA tidak dapat dibaca. Periksa konfigurasi kunci enkripsi server.';
 }
 ---
 
-<Layout title="Setup MFA">
-  <h1>Aktifkan MFA (TOTP)</h1>
-  <p class="sub">Tambahkan akun di aplikasi authenticator (Google Authenticator, Aegis, 1Password, dll).</p>
+<Layout title="Setup MFA" wide>
+  <div class="mfa-head">
+    <span class="eyebrow">Keamanan akun</span>
+    <h1>Aktifkan MFA (TOTP)</h1>
+    <p class="sub">Paling mudah: scan QR berikut di Google Authenticator, Aegis, 1Password, atau aplikasi TOTP lain. Tidak perlu mengetik secret manual.</p>
+  </div>
   {error && <p class="alert error">{error}</p>}
   {setupError && <p class="alert error">{setupError}</p>}
-  <p class="muted" style="margin-bottom:.3rem">Secret (base32):</p>
-  <div class="copy-row">
-    <div class="secret" id="mfa-secret">{secret || '-'}</div>
-    <button type="button" class="copy-btn" data-copy-target="mfa-secret" aria-label="Salin secret base32">Salin</button>
+
+  <div class="mfa-grid">
+    <section class="qr-panel" aria-label="QR code Google Authenticator">
+      <h2>1. Scan QR</h2>
+      {qrSvg ? (
+        <div class="qr-wrap" set:html={qrSvg} />
+      ) : (
+        <div class="qr-empty">QR belum tersedia. Gunakan input manual di samping.</div>
+      )}
+      <p class="muted">Di Google Authenticator, ketuk <strong>+</strong> lalu pilih <strong>Scan QR code</strong>.</p>
+      {uri && <a class="btn ghost block" href={uri}>Buka di aplikasi Authenticator</a>}
+      <p class="muted tiny">Tombol di atas bekerja di HP yang memiliki aplikasi authenticator. Jika tidak terbuka, gunakan QR atau salin secret.</p>
+    </section>
+
+    <section class="manual-panel" aria-label="Input manual Google Authenticator">
+      <h2>Atau input manual</h2>
+      <p class="muted" style="margin-bottom:.75rem">Pilih <strong>Enter a setup key</strong> di Google Authenticator, lalu tempel secret berikut.</p>
+      <p class="field-label" id="mfa-secret-label">Secret (base32)</p>
+      <div class="copy-row">
+        <div class="secret" id="mfa-secret" aria-labelledby="mfa-secret-label">{secret || '-'}</div>
+        <button type="button" class="copy-btn" data-copy-target="mfa-secret" aria-label="Salin secret base32">Salin</button>
+      </div>
+      <p class="copy-feedback" data-copy-feedback="mfa-secret" aria-live="polite"></p>
+
+      <p class="field-label" id="mfa-uri-label">Atau otpauth URI</p>
+      <div class="copy-row">
+        <div class="secret secret-uri" id="mfa-uri" aria-labelledby="mfa-uri-label">{uri || '-'}</div>
+        <button type="button" class="copy-btn" data-copy-target="mfa-uri" aria-label="Salin otpauth URI">Salin</button>
+      </div>
+      <p class="copy-feedback" data-copy-feedback="mfa-uri" aria-live="polite"></p>
+      <p class="muted tiny">Akun: <strong>{admin.email}</strong> · Penerbit: <strong>SaveBanking</strong></p>
+    </section>
   </div>
-  <p class="copy-feedback" data-copy-feedback="mfa-secret" aria-live="polite"></p>
-  <p class="muted" style="margin:0.75rem 0 .3rem">Atau gunakan otpauth URI:</p>
-  <div class="copy-row">
-    <div class="secret" id="mfa-uri">{uri || '-'}</div>
-    <button type="button" class="copy-btn" data-copy-target="mfa-uri" aria-label="Salin otpauth URI">Salin</button>
-  </div>
-  <p class="copy-feedback" data-copy-feedback="mfa-uri" aria-live="polite"></p>
-  <form method="post" action="/api/admin/mfa/enable" style="margin-top:1rem">
+
+  <form method="post" action="/api/admin/mfa/enable" class="verify-form">
     <input type="hidden" name="csrf" value={session.session.csrf_token} />
     <div class="field">
-      <label for="code">Kode 6 digit dari authenticator</label>
-      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required />
+      <label for="code">2. Masukkan kode 6 digit dari authenticator</label>
+      <input id="code" name="code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" placeholder="000000" required />
     </div>
     <button class="btn" type="submit">Verifikasi &amp; Aktifkan MFA</button>
   </form>
-  <p class="muted" style="margin-top:1rem">Setelah aktif, kamu akan menerima 8 backup code. Simpan di tempat aman.</p>
-  <script is:inline src="/js/clipboard.js" defer></script>
+  <p class="muted" style="margin-top:1rem;text-align:center">Setelah aktif, kamu akan menerima 8 backup code. Simpan di tempat aman karena hanya ditampilkan sekali.</p>
 </Layout>
+
+<style>
+  .mfa-head { margin-bottom: 1.15rem; }
+  .eyebrow {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--blue-700);
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    border-radius: 999px;
+    padding: 0.2rem 0.55rem;
+    margin-bottom: 0.5rem;
+  }
+  .mfa-grid { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 1rem; margin-bottom: 1.15rem; }
+  .qr-panel, .manual-panel {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1rem;
+    background: #f8fafc;
+    min-width: 0;
+  }
+  .qr-panel { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.6rem; }
+  .qr-panel h2, .manual-panel h2 { font-size: 0.98rem; align-self: flex-start; }
+  .qr-wrap {
+    width: 100%;
+    max-width: 220px;
+    background: #fff;
+    padding: 0.6rem;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    box-shadow: 0 10px 24px -18px rgba(15, 23, 42, 0.5);
+  }
+  .qr-wrap :global(svg) { display: block; width: 100%; height: auto; }
+  .qr-empty { padding: 1.5rem 0.75rem; border: 1px dashed var(--line); border-radius: 12px; color: var(--muted); font-size: 0.82rem; }
+  .qr-panel .btn { width: 100%; }
+  .field-label { font-size: 0.77rem; font-weight: 700; color: var(--text); margin-bottom: 0.3rem; }
+  .secret-uri { font-size: 0.7rem; max-height: 7.5rem; overflow: auto; }
+  .tiny { font-size: 0.72rem; }
+  .manual-panel .btn { margin-top: 0.35rem; }
+  .verify-form { border-top: 1px solid var(--line); padding-top: 1rem; }
+  .verify-form .btn { width: 100%; padding: 0.65rem 0.9rem; }
+  @media (max-width: 620px) {
+    .mfa-grid { grid-template-columns: 1fr; }
+    .qr-panel { padding: 0.9rem; }
+    .manual-panel { text-align: left; }
+  }
+</style>

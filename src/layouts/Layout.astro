@@ -4,8 +4,9 @@ interface Props {
   email?: string;
   csrf?: string;
   pending?: number;
+  wide?: boolean;
 }
-const { title = 'SaveBank Admin', email, csrf, pending = 0 } = Astro.props;
+const { title = 'SaveBank Admin', email, csrf, pending = 0, wide = false } = Astro.props;
 const path = Astro.url.pathname;
 
 const navItems = [
@@ -28,7 +29,7 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
 <html lang="id">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="robots" content="noindex,nofollow" />
     <meta name="theme-color" content="#081b33" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -36,25 +37,31 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
   </head>
   <body>
     {email ? (
-      <div class="app-shell">
-        <aside class="sidebar">
-          <a class="brand" href="/">
-            <span class="brand-mark" aria-hidden="true">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 3 5 6v5c0 4.4 2.9 8.4 7 10 4.1-1.6 7-5.6 7-10V6l-7-3Z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-            </span>
-            <span class="brand-text">
-              <strong>SaveBank</strong>
-              <small>Admin Console</small>
-            </span>
-          </a>
+      <div class="app-shell" id="app-shell">
+        <button type="button" class="sidebar-backdrop" data-sidebar-close aria-label="Tutup menu" tabindex="-1"></button>
+        <aside class="sidebar" id="app-sidebar" aria-label="Sidebar navigasi">
+          <div class="sidebar-head">
+            <a class="brand" href="/">
+              <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3 5 6v5c0 4.4 2.9 8.4 7 10 4.1-1.6 7-5.6 7-10V6l-7-3Z" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <span class="brand-text">
+                <strong>SaveBank</strong>
+                <small>Admin Console</small>
+              </span>
+            </a>
+            <button type="button" class="sidebar-close" data-sidebar-close aria-label="Tutup menu">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+          </div>
 
           <nav class="side-nav" aria-label="Navigasi utama">
             <p class="nav-label">Menu</p>
             {navItems.map((item) => (
-              <a class:list={['nav-link', { active: isActive(item.href) }]} href={item.href}>
+              <a class:list={['nav-link', { active: isActive(item.href) }]} href={item.href} title={item.label}>
                 <span class="nav-ico" aria-hidden="true">
                   {item.icon === 'grid' && (
                     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -91,10 +98,15 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
 
         <div class="main">
           <header class="topbar">
-            <div class="topbar-title">
-              <span class="crumb">SaveBank</span>
-              <span class="sep">/</span>
-              <span>{activeLabel}</span>
+            <div class="topbar-left">
+              <button type="button" class="menu-toggle" id="menu-toggle" aria-controls="app-sidebar" aria-expanded="true" aria-label="Ciutkan sidebar">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+              </button>
+              <div class="topbar-title">
+                <span class="crumb">SaveBank</span>
+                <span class="sep">/</span>
+                <span>{activeLabel}</span>
+              </div>
             </div>
             <div class="topbar-right">
               <span class="user-chip">
@@ -115,7 +127,7 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
     ) : (
       <div class="auth-page">
         <div class="auth-glow" aria-hidden="true"></div>
-        <div class="auth-box">
+        <div class:list={['auth-box', { wide }]}>
           <a class="auth-brand" href="/">
             <span class="brand-mark" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -135,6 +147,8 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
         </div>
       </div>
     )}
+    <script is:inline src="/js/sidebar.js" defer></script>
+    <script is:inline src="/js/clipboard.js" defer></script>
   </body>
 </html>
 
@@ -182,7 +196,7 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
   h3 { font-size: 0.95rem; margin: 0; }
   p { margin: 0; }
 
-  .app-shell { display: flex; min-height: 100vh; }
+  .app-shell { display: flex; min-height: 100vh; min-height: 100dvh; }
   .sidebar {
     width: 252px;
     flex: 0 0 252px;
@@ -192,10 +206,43 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
     position: sticky;
     top: 0;
     height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     gap: 1.4rem;
     overflow-y: auto;
+    z-index: 40;
+    transition: width 0.2s ease, flex-basis 0.2s ease, padding 0.2s ease;
+  }
+  .sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+  .sidebar-close {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border: 1px solid rgba(147, 197, 253, 0.25);
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    color: #fff;
+    cursor: pointer;
+  }
+  .sidebar-close:hover { background: rgba(255, 255, 255, 0.16); }
+  .sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 65;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: rgba(2, 12, 27, 0.58);
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
   }
   .brand {
     display: flex;
@@ -283,8 +330,9 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
   .topbar {
     position: sticky;
     top: 0;
-    z-index: 10;
-    background: rgba(255, 255, 255, 0.86);
+    z-index: 30;
+    background: rgba(255, 255, 255, 0.9);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
     border-bottom: 1px solid var(--line);
     padding: 0.65rem 1.5rem;
@@ -292,8 +340,26 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
     align-items: center;
     justify-content: space-between;
     gap: 1rem;
+    min-height: 58px;
   }
-  .topbar-title { display: flex; align-items: center; gap: 0.4rem; font-size: 0.86rem; color: var(--muted); font-weight: 500; }
+  .topbar-left { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+  .menu-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--navy-800);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+  .menu-toggle:hover { background: #f8fafc; border-color: #cbd5e1; }
+  .menu-toggle:focus-visible, .sidebar-close:focus-visible { outline: 2px solid var(--blue-500); outline-offset: 2px; }
+  .topbar-title { display: flex; align-items: center; gap: 0.4rem; font-size: 0.86rem; color: var(--muted); font-weight: 500; min-width: 0; }
   .topbar-title .crumb { color: var(--navy-800); font-weight: 700; }
   .topbar-title .sep { color: #cbd5e1; }
   .topbar-right { display: flex; align-items: center; gap: 0.65rem; }
@@ -329,6 +395,7 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
   .card-subtle { background: #f8fafc; border-color: var(--line-soft); box-shadow: none; }
 
   .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.25rem; }
+  .stats-grid.cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stat-card {
     background: var(--card);
     border: 1px solid var(--line);
@@ -509,8 +576,17 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
   .usage { display: flex; flex-direction: column; gap: 0.3rem; }
   .usage-text { font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-  .empty { text-align: center; padding: 2rem 1rem; color: var(--muted); }
-  .empty strong { display: block; color: var(--text); font-size: 0.95rem; margin-bottom: 0.25rem; }
+  .empty {
+    text-align: center;
+    padding: 2.1rem 1.15rem;
+    color: var(--muted);
+    border: 1px dashed var(--line);
+    border-radius: 14px;
+    background: #f8fafc;
+  }
+  .empty strong { display: block; color: var(--text); font-size: 1rem; margin-bottom: 0.25rem; }
+  .empty p { max-width: 52ch; margin: 0 auto; font-size: 0.84rem; }
+  .empty-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
 
   .list-clean { list-style: none; margin: 0; padding: 0; }
   .list-clean li { display: flex; gap: 0.75rem; align-items: flex-start; padding: 0.7rem 0; border-bottom: 1px solid var(--line-soft); }
@@ -582,6 +658,7 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
     pointer-events: none;
   }
   .auth-box { width: 100%; max-width: 430px; position: relative; z-index: 1; }
+  .auth-box.wide { max-width: 760px; }
   .auth-brand { display: flex; align-items: center; gap: 0.7rem; color: #fff; margin-bottom: 1.2rem; justify-content: center; }
   .auth-brand:hover { text-decoration: none; }
   .auth-brand-text { display: flex; flex-direction: column; line-height: 1.15; }
@@ -599,47 +676,110 @@ const activeLabel = navItems.find((n) => isActive(n.href))?.label ?? title;
   .auth-card label { margin-top: 0.1rem; }
   .auth-foot { text-align: center; color: #93c5fd; font-size: 0.74rem; margin-top: 1rem; }
 
+  @media (min-width: 861px) {
+    .app-shell.sidebar-collapsed .sidebar {
+      width: 76px;
+      flex-basis: 76px;
+      padding-left: 0.6rem;
+      padding-right: 0.6rem;
+      align-items: center;
+    }
+    .app-shell.sidebar-collapsed .brand { padding: 0; justify-content: center; width: 100%; }
+    .app-shell.sidebar-collapsed .brand-text,
+    .app-shell.sidebar-collapsed .nav-label,
+    .app-shell.sidebar-collapsed .nav-link > span:not(.nav-ico):not(.nav-badge),
+    .app-shell.sidebar-collapsed .nav-badge,
+    .app-shell.sidebar-collapsed .sidebar-foot { display: none; }
+    .app-shell.sidebar-collapsed .side-nav { align-items: center; }
+    .app-shell.sidebar-collapsed .nav-link { justify-content: center; padding: 0.65rem; width: 44px; height: 44px; }
+  }
+
   @media (max-width: 1040px) {
     .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .grid-2 { grid-template-columns: 1fr; }
   }
   @media (max-width: 860px) {
-    .app-shell { flex-direction: column; }
+    .app-shell { display: block; }
     .sidebar {
-      width: 100%;
-      flex: none;
-      height: auto;
-      position: sticky;
+      position: fixed;
       top: 0;
-      z-index: 30;
-      flex-direction: row;
-      align-items: center;
-      gap: 0.6rem;
-      padding: 0.55rem 0.75rem;
-      overflow-x: auto;
-      overflow-y: hidden;
+      bottom: 0;
+      left: 0;
+      width: min(84vw, 310px);
+      max-width: 86vw;
+      height: 100vh;
+      height: 100dvh;
+      flex: none;
+      z-index: 70;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 1rem;
+      padding: max(1rem, env(safe-area-inset-top)) 0.95rem max(1rem, env(safe-area-inset-bottom)) max(0.95rem, env(safe-area-inset-left));
+      transform: translateX(-105%);
+      visibility: hidden;
+      transition: transform 0.24s cubic-bezier(0.2, 0.7, 0.2, 1), visibility 0.24s;
+      overflow-y: auto;
+      overflow-x: hidden;
+      box-shadow: 18px 0 50px -24px rgba(2, 12, 27, 0.75);
     }
-    .brand { padding: 0; }
-    .brand-mark { width: 34px; height: 34px; border-radius: 10px; }
-    .brand-text small { display: none; }
-    .brand-text strong { font-size: 0.98rem; }
-    .nav-label, .sidebar-foot { display: none; }
-    .side-nav { flex-direction: row; gap: 0.2rem; flex: 1; min-width: max-content; }
-    .nav-link { padding: 0.42rem 0.55rem; font-size: 0.8rem; white-space: nowrap; gap: 0.35rem; }
-    .nav-ico { display: none; }
-    .topbar { padding: 0.55rem 0.9rem; }
+    .app-shell.nav-open .sidebar { transform: translateX(0); visibility: visible; }
+    .app-shell.nav-open .sidebar-backdrop { opacity: 1; pointer-events: auto; }
+    body.nav-lock { overflow: hidden; }
+    .sidebar-head { width: 100%; }
+    .sidebar-close { display: inline-flex; }
+    .sidebar-backdrop { display: block; }
+    .brand { padding: 0; justify-content: flex-start; }
+    .brand-mark { width: 38px; height: 38px; border-radius: 11px; }
+    .brand-text small { display: block; }
+    .brand-text strong { font-size: 1.02rem; }
+    .nav-label, .sidebar-foot { display: block; }
+    .side-nav { flex-direction: column; gap: 0.25rem; flex: 1; min-width: 0; align-items: stretch; }
+    .nav-link {
+      padding: 0.68rem 0.75rem;
+      font-size: 0.92rem;
+      white-space: normal;
+      gap: 0.7rem;
+      min-height: 44px;
+    }
+    .nav-ico { display: inline-flex; }
+    .main { min-height: 100vh; min-height: 100dvh; }
+    .topbar {
+      padding: calc(0.5rem + env(safe-area-inset-top)) max(0.9rem, env(safe-area-inset-right)) 0.5rem max(0.9rem, env(safe-area-inset-left));
+      gap: 0.5rem;
+      min-height: 54px;
+    }
+    .topbar-left { flex: 1; min-width: 0; }
     .topbar-title { display: none; }
-    .topbar-right { width: 100%; justify-content: space-between; }
-    .content { padding: 1.1rem 0.9rem 3rem; }
+    .topbar-right { flex: none; gap: 0.45rem; }
+    .user-chip { min-width: 0; }
+    .user-chip .email { display: inline-block; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .content {
+      padding: 1rem max(0.9rem, env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) max(0.9rem, env(safe-area-inset-left));
+    }
+    input, select, textarea { font-size: 16px; }
+    .copy-btn { min-height: 44px; min-width: 74px; }
+    .btn { min-height: 40px; }
+    .btn.small { min-height: 36px; }
     .page-head h1 { font-size: 1.3rem; }
     .stat-card { padding: 0.9rem; }
     .stat-value { font-size: 1.2rem; }
-    .user-chip .email { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    .auth-page { padding: 1.2rem 0.9rem; align-items: flex-start; padding-top: 2.2rem; }
+    .stats-grid, .stats-grid.cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .auth-page {
+      padding: max(2rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(2rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+      align-items: flex-start;
+    }
     .auth-card { padding: 1.35rem; border-radius: 16px; }
   }
   @media (max-width: 560px) {
-    .stats-grid { grid-template-columns: 1fr; }
+    .stats-grid, .stats-grid.cols-3 { grid-template-columns: 1fr; }
     .row > * { flex-basis: 100%; }
+    .user-chip .email { display: none; }
+    .page-head .actions { width: 100%; }
+    .card { padding: 1rem; }
+    .copy-row { flex-wrap: wrap; }
+    .copy-row .copy-btn { width: 100%; }
+    .auth-card { padding: 1.15rem; }
+    .btn { width: auto; }
+    .topbar .btn.small { padding: 0.42rem 0.6rem; }
   }
 </style>

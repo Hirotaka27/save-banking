@@ -118,7 +118,7 @@ function progressClass(pct: number): string {
       {pendingRows.length === 0 ? (
         <div class="empty">
           <strong>Tidak ada permintaan menunggu</strong>
-          Semua permintaan izin sudah diproses.
+          <p>Semua permintaan izin sudah diproses. Permintaan baru dari pengguna akan muncul di sini.</p>
         </div>
       ) : (
         <ul class="list-clean">
@@ -147,7 +147,8 @@ function progressClass(pct: number): string {
       {recent.length === 0 ? (
         <div class="empty">
           <strong>Belum ada transaksi</strong>
-          Transaksi akan tercatat otomatis setelah aplikasi mobile terhubung.
+          <p>Transaksi akan tercatat otomatis setelah aplikasi mobile terhubung, atau catat manual bila perlu.</p>
+          <div class="empty-actions"><a class="btn small ghost" href="/transactions/new">Catat Transaksi Manual</a></div>
         </div>
       ) : (
         <ul class="list-clean">
@@ -180,8 +181,8 @@ function progressClass(pct: number): string {
     {devices.length === 0 ? (
       <div class="empty">
         <strong>Belum ada perangkat</strong>
-        Tambahkan perangkat pertama untuk mulai mengatur batas pengeluaran.
-        <div style="margin-top:.8rem"><a class="btn" href="/devices/new">Tambah Perangkat</a></div>
+        <p>Tambahkan perangkat pertama untuk mulai mengatur batas pengeluaran dan pairing aplikasi mobile.</p>
+        <div class="empty-actions"><a class="btn" href="/devices/new">Tambah Perangkat</a></div>
       </div>
     ) : (
       <div class="table-wrap">

@@ -7,6 +7,8 @@ import { audit } from '../../../../lib/security';
 import { DEFAULT_TARGETS_JSON } from '../../../../lib/device';
 import { PAIRING_REVEAL_COOKIE, revealCookie, sealReveal } from '../../../../lib/reveal';
 
+export const GET: APIRoute = () => redirect('/devices');
+
 export const POST: APIRoute = async ({ request }) => {
   try {
     const { admin, session } = await requireAdmin(request, { full: true });

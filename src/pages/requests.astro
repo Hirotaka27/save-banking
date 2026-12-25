@@ -60,7 +60,7 @@ const okText = ok ? okMessage[ok] || 'Berhasil diproses.' : '';
   {error && <p class="alert error">{error}</p>}
   {okText && <p class="alert ok">{okText}</p>}
 
-  <section class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  <section class="stats-grid cols-3">
     <div class="stat-card orange">
       <span class="stat-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 8.5-8.5M16 7l2.5 2.5M19 4l2 2"/></svg>
@@ -103,7 +103,11 @@ const okText = ok ? okMessage[ok] || 'Berhasil diproses.' : '';
     {pending.length === 0 ? (
       <div class="empty">
         <strong>Tidak ada permintaan menunggu</strong>
-        Permintaan baru dari pengguna akan muncul di sini.
+        <p>Permintaan baru dari pengguna akan muncul di sini saat mereka mencapai batas harian. Keputusan sebelumnya bisa dilihat di Riwayat.</p>
+        <div class="empty-actions">
+          <a class="btn ghost" href="/history#permintaan-izin">Riwayat Keputusan</a>
+          <a class="btn ghost" href="/devices">Kelola Perangkat</a>
+        </div>
       </div>
     ) : (
       <div class="table-wrap">

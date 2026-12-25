@@ -43,52 +43,160 @@ const pendingCount = Number(pendingRow?.c ?? 0);
       <h1>Kode Pairing</h1>
       <p>{device.name} · {device.owner_label || 'Tanpa label pemilik'} · {device.platform}</p>
     </div>
+    <div class="actions">
+      <a class="btn ghost" href="/devices">Daftar Perangkat</a>
+    </div>
   </div>
 
   {error && <p class="alert error">{error}</p>}
-  {code && isNew && <p class="alert ok">Perangkat berhasil dibuat. Masukkan kode pairing berikut di aplikasi mobile.</p>}
+  {code && isNew && <p class="alert ok">Perangkat berhasil dibuat. Masukkan kode pairing berikut di aplikasi mobile SaveBanking.</p>}
 
-  <section class="card">
+  <section class="card pairing-card">
     {device.status !== 'active' ? (
-      <div class="empty">
+      <div class="empty state-box">
+        <span class="empty-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12h8"/></svg>
+        </span>
         <strong>Perangkat tidak aktif</strong>
-        Perangkat ini sudah di-revoke. Aktifkan kembali terlebih dahulu sebelum membuat kode pairing.
+        <p>Perangkat ini sudah di-revoke. Aktifkan kembali terlebih dahulu sebelum membuat kode pairing.</p>
+        <div class="actions center-actions">
+          <a class="btn" href={`/devices/${device.id}/status`}>Buka Halaman Status</a>
+        </div>
       </div>
     ) : code ? (
       <>
-        <div class="card-head">
-          <div>
-            <h2>Kode Pairing Baru</h2>
-            <p>Berlaku sekali sampai {formatDate(codeExpiresAt)} dan hanya ditampilkan sekarang.</p>
+        <div class="code-hero">
+          <span class="badge ok">Kode pairing baru</span>
+          <h2>Masukkan kode ini di aplikasi SaveBanking</h2>
+          <p class="muted">Kode berlaku sampai {formatDate(codeExpiresAt)} dan hanya ditampilkan sekali di halaman ini.</p>
+          <div class="code-box" id="pairing-code" aria-label="Kode pairing">{formattedCode}</div>
+          <div class="actions center-actions">
+            <button type="button" class="copy-btn copy-btn-lg" data-copy-target="pairing-code" aria-label="Salin kode pairing">Salin kode</button>
           </div>
+          <p class="copy-feedback" data-copy-feedback="pairing-code" aria-live="polite"></p>
         </div>
-        <p class="muted" style="margin-bottom:.3rem">Kode pairing (10 karakter):</p>
-        <div class="copy-row">
-          <div class="secret" id="pairing-code">{formattedCode}</div>
-          <button type="button" class="copy-btn" data-copy-target="pairing-code" aria-label="Salin kode pairing">Salin</button>
+
+        <div class="pairing-note">
+          <strong>Ini bukan kode Google Authenticator.</strong>
+          Kode pairing dipakai untuk menghubungkan aplikasi mobile SaveBanking ke perangkat ini. Kode MFA/Google Authenticator hanya dipakai saat login admin dan diatur di halaman setup MFA.
         </div>
-        <p class="copy-feedback" data-copy-feedback="pairing-code" aria-live="polite"></p>
-        <p class="muted">Jika kode terlewat atau kedaluwarsa, buat kode baru di bawah.</p>
+
+        <ol class="pairing-steps">
+          <li>Buka aplikasi SaveBanking di HP pengguna.</li>
+          <li>Pilih menu pairing perangkat, lalu masukkan kode di atas (boleh dengan atau tanpa tanda hubung).</li>
+          <li>Setelah berhasil, kode ini otomatis tidak berlaku lagi.</li>
+        </ol>
       </>
     ) : (
-      <div class="empty">
+      <div class="empty state-box">
+        <span class="empty-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+        </span>
         <strong>Belum ada kode pairing yang ditampilkan</strong>
-        {pairingPending
+        <p>{pairingPending
           ? `Masih ada kode pairing aktif sampai ${formatDate(device.pairing_expires_at)}. Demi keamanan, kode lama tidak dapat ditampilkan ulang; buat kode baru jika perlu.`
-          : 'Buat kode pairing baru untuk menghubungkan perangkat dengan aplikasi mobile.'}
+          : 'Buat kode pairing baru untuk menghubungkan perangkat dengan aplikasi mobile SaveBanking.'}</p>
       </div>
     )}
+
     {device.status === 'active' && (
-      <form method="post" action={`/api/admin/devices/${device.id}/pairing-code`} style="margin-top:1rem">
+      <form method="post" action={`/api/admin/devices/${device.id}/pairing-code`} class="pairing-form">
         <input type="hidden" name="csrf" value={session.session.csrf_token} />
         <button class="btn" type="submit">{device.token_prefix ? 'Buat kode pairing baru (ganti token)' : 'Buat kode pairing'}</button>
+        <span class="muted">Kode lama otomatis tidak berlaku saat kode baru dibuat.</span>
       </form>
     )}
-    <p class="muted" style="margin-top:0.75rem">Catatan: membuat kode pairing baru tidak menghapus token lama sampai device berhasil pairing ulang; gunakan halaman Status untuk Revoke jika ingin memutus token lama.</p>
+
+    <p class="muted pairing-foot">Catatan: membuat kode pairing baru tidak menghapus token lama sampai device berhasil pairing ulang; gunakan halaman Status untuk Revoke jika ingin memutus token lama.</p>
     <div class="actions" style="margin-top:1rem">
       <a class="btn ghost" href={`/devices/${device.id}`}>Detail Perangkat</a>
+      <a class="btn ghost" href={`/devices/${device.id}/status`}>Status Perangkat</a>
       <a class="btn ghost" href="/history">Buka Riwayat</a>
     </div>
   </section>
-  <script is:inline src="/js/clipboard.js" defer></script>
 </Layout>
+
+<style>
+  .pairing-card { max-width: 780px; }
+  .code-hero {
+    text-align: center;
+    padding: 0.75rem 0.5rem 0.25rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.55rem;
+  }
+  .code-hero h2 { font-size: 1.18rem; }
+  .code-box {
+    margin-top: 0.35rem;
+    width: 100%;
+    max-width: 480px;
+    padding: 1rem 1.1rem;
+    border-radius: 14px;
+    border: 1px solid #bfdbfe;
+    background: linear-gradient(180deg, #eff6ff, #ffffff);
+    color: var(--navy-900);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: clamp(1.7rem, 8vw, 2.6rem);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    user-select: all;
+    -webkit-user-select: all;
+  }
+  .center-actions { justify-content: center; }
+  .copy-btn-lg { min-height: 46px; min-width: 140px; padding: 0.65rem 1rem; font-size: 0.9rem; }
+  .pairing-note {
+    margin: 0.75rem 0 0.85rem;
+    padding: 0.75rem 0.85rem;
+    border-radius: 12px;
+    border: 1px solid #fde68a;
+    background: var(--warn-bg);
+    color: #78350f;
+    font-size: 0.82rem;
+    line-height: 1.55;
+  }
+  .pairing-note strong { display: block; color: #92400e; margin-bottom: 0.1rem; }
+  .pairing-steps { margin: 0.5rem 0 1rem; padding-left: 1.25rem; color: var(--text); font-size: 0.86rem; }
+  .pairing-steps li { margin-bottom: 0.3rem; }
+  .pairing-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line-soft);
+  }
+  .pairing-foot { margin-top: 0.65rem; }
+  .empty.state-box {
+    border: 1px dashed var(--line);
+    border-radius: 14px;
+    background: #f8fafc;
+    padding: 1.6rem 1rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .empty.state-box p { max-width: 52ch; font-size: 0.84rem; }
+  .empty-ico {
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: #eff6ff;
+    color: var(--blue-600);
+    margin-bottom: 0.25rem;
+  }
+  @media (max-width: 560px) {
+    .code-box { letter-spacing: 0.08em; padding: 0.85rem 0.6rem; }
+    .pairing-form .btn { width: 100%; }
+    .pairing-card > .actions .btn { flex: 1 1 100%; }
+    .copy-btn-lg { width: 100%; }
+  }
+</style>

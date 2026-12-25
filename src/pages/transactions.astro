@@ -50,7 +50,7 @@ const okText = ok ? okMessage[ok] || 'Berhasil.' : '';
   {error && <p class="alert error">{error}</p>}
   {okText && <p class="alert ok">{okText}</p>}
 
-  <section class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+  <section class="stats-grid cols-3">
     <div class="stat-card green">
       <span class="stat-ico" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="m7 15 4-4 3 2 5-6"/></svg>
@@ -111,7 +111,8 @@ const okText = ok ? okMessage[ok] || 'Berhasil.' : '';
     {transactions.length === 0 ? (
       <div class="empty">
         <strong>Belum ada transaksi</strong>
-        Transaksi otomatis akan muncul setelah aplikasi mobile mengirim notifikasi pembayaran yang terdeteksi.
+        <p>Transaksi otomatis akan muncul setelah aplikasi mobile mengirim notifikasi pembayaran yang terdeteksi. Kamu juga bisa mencatat transaksi manual untuk koreksi atau testing.</p>
+        <div class="empty-actions"><a class="btn" href="/transactions/new">+ Catat Transaksi Manual</a></div>
       </div>
     ) : (
       <div class="table-wrap">
