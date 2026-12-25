@@ -87,8 +87,11 @@ export function logHash(value: string): string {
 }
 
 export function sameOrigin(request: Request): boolean {
+  const site = (request.headers.get('sec-fetch-site') || '').toLowerCase();
+  if (site && site !== 'same-origin' && site !== 'none') return false;
   const origin = request.headers.get('origin');
   if (!origin) return true;
+  if (origin === 'null') return site === 'same-origin';
   const host = request.headers.get('x-forwarded-host') || request.headers.get('host');
   try {
     return new URL(origin).host === host;

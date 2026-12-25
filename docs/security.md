@@ -6,7 +6,7 @@ Acuan: **OWASP Top 10:2025** (awareness) + **OWASP ASVS 5.0 Level 2** (verifikas
 
 | Kategori | Kontrol di repo ini |
 |---|---|
-| A01 Broken Access Control | Route `/api/admin/*` wajib sesi admin (`requireAdmin`), `/api/device/*` wajib Bearer device token; query device selalu di-scope dari token (bukan body); device hanya bisa baca/consume override miliknya; validasi `sameOrigin`; CORS tidak diaktifkan. |
+| A01 Broken Access Control | Route `/api/admin/*` wajib sesi admin (`requireAdmin`), `/api/device/*` wajib Bearer device token; query device selalu di-scope dari token (bukan body); device hanya bisa baca/consume override miliknya; validasi `sameOrigin` + Fetch Metadata (`Sec-Fetch-Site: cross-site`/`same-site` ditolak; `Origin: null` hanya diterima jika `Sec-Fetch-Site: same-origin`, sehingga browser dengan Origin null tetap bisa setup/login tanpa membuka CSRF); CORS tidak diaktifkan. |
 | A02 Security Misconfiguration | Env terpisah (tanpa secret di kode), setup admin butuh `ADMIN_SETUP_TOKEN`, tanpa akun default, header `CSP`, `HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `COOP`, `robots noindex`, error internal tidak dibocorkan. |
 | A03 Software Supply Chain Failures | `package-lock.json` dipakai, dependency dipin; `npm audit` dicek (lihat Catatan Residual). |
 | A04 Cryptographic Failures | Argon2id (m=19456, t=2, p=1) untuk password; TOTP secret dienkripsi AES-256-GCM; token/sesi/pairing code di-hash; CSPRNG `crypto`; sesi opaque (bukan JWT); cookie `HttpOnly`+`SameSite=Strict`+`Secure` di prod. |
@@ -30,6 +30,7 @@ Acuan: **OWASP Top 10:2025** (awareness) + **OWASP ASVS 5.0 Level 2** (verifikas
 - `npm audit` masih melaporkan advisory pada `tar` transitive dari toolchain build (Astro/Vercel adapter), bukan kode runtime aplikasi; pantau update dependency. Jalankan `npm audit` berkala.
 - HIBP check best-effort (tidak menggagalkan setup saat offline); daftar password umum lokal tetap diterapkan.
 - Sesi disimpan di Turso; rate limit berbasis tabel (bukan Redis) — cukup untuk skala keluarga, evaluasi ulang untuk publik.
+- `Origin: null` dapat dikirim browser dengan privasi ketat/ekstensi tertentu; diterima hanya bersama `Sec-Fetch-Site: same-origin` (header yang tidak dapat dipalsukan dari konten web), dan tetap ditolak untuk `cross-site`/`same-site` maupun tanpa Fetch Metadata.
 - Aplikasi mobile (fase berikutnya) wajib: token di Android Keystore/iOS Keychain, tanpa secret di bundle, tanpa log token, TLS, fail-closed, dan mengikuti MASVS.
 
 ## Cara uji yang sudah dijalankan
@@ -45,3 +46,4 @@ Acuan: **OWASP Top 10:2025** (awareness) + **OWASP ASVS 5.0 Level 2** (verifikas
   - logout menghapus sesi; halaman dashboard redirect ke `/login`.
   - login ulang dengan backup code → sukses.
 - Cek manual: `/` tanpa sesi → redirect `/login`; header keamanan terpasang.
+- Uji origin/Fetch Metadata: `Origin: null` + `Sec-Fetch-Site: same-origin` → setup berhasil (303 `/setup-mfa`); `Origin: null` tanpa header / `cross-site` → 403; origin salah → 403; `Sec-Fetch-Site: cross-site` dengan origin benar → 403; tanpa Origin (curl) → tetap berfungsi.
