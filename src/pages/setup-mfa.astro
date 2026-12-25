@@ -25,9 +25,17 @@ try {
   {error && <p class="alert error">{error}</p>}
   {setupError && <p class="alert error">{setupError}</p>}
   <p class="muted" style="margin-bottom:.3rem">Secret (base32):</p>
-  <div class="secret">{secret || '-'}</div>
+  <div class="copy-row">
+    <div class="secret" id="mfa-secret">{secret || '-'}</div>
+    <button type="button" class="copy-btn" data-copy-target="mfa-secret" aria-label="Salin secret base32">Salin</button>
+  </div>
+  <p class="copy-feedback" data-copy-feedback="mfa-secret" aria-live="polite"></p>
   <p class="muted" style="margin:0.75rem 0 .3rem">Atau gunakan otpauth URI:</p>
-  <div class="secret">{uri || '-'}</div>
+  <div class="copy-row">
+    <div class="secret" id="mfa-uri">{uri || '-'}</div>
+    <button type="button" class="copy-btn" data-copy-target="mfa-uri" aria-label="Salin otpauth URI">Salin</button>
+  </div>
+  <p class="copy-feedback" data-copy-feedback="mfa-uri" aria-live="polite"></p>
   <form method="post" action="/api/admin/mfa/enable" style="margin-top:1rem">
     <input type="hidden" name="csrf" value={session.session.csrf_token} />
     <div class="field">
@@ -37,4 +45,55 @@ try {
     <button class="btn" type="submit">Verifikasi &amp; Aktifkan MFA</button>
   </form>
   <p class="muted" style="margin-top:1rem">Setelah aktif, kamu akan menerima 8 backup code. Simpan di tempat aman.</p>
+  <script is:inline src="/js/clipboard.js" defer></script>
 </Layout>
+
+<style>
+  .copy-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.5rem;
+  }
+  .copy-row .secret {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .copy-btn {
+    flex: none;
+    min-width: 68px;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    background: #fff;
+    color: var(--navy-800);
+    font: inherit;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  }
+  .copy-btn:hover {
+    background: var(--bg);
+    border-color: #cbd5e1;
+  }
+  .copy-btn:focus-visible {
+    outline: 2px solid var(--blue-500);
+    outline-offset: 2px;
+  }
+  .copy-btn.copied {
+    background: var(--ok-bg);
+    border-color: #a7f3d0;
+    color: var(--ok);
+  }
+  .copy-feedback {
+    min-height: 1.1em;
+    margin: 0.3rem 0 0.65rem;
+    color: var(--muted);
+    font-size: 0.74rem;
+  }
+  .copy-feedback:empty {
+    display: none;
+  }
+</style>
