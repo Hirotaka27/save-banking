@@ -268,6 +268,11 @@ export async function getAdminSession(request: Request): Promise<AdminSession | 
     return null;
   }
   await run('UPDATE admin_sessions SET last_seen_at = ? WHERE id_hash = ?', [now, idHash]);
+  if (!session.full) {
+    // MFA tidak lagi diwajibkan; sesi pending dari alur lama langsung dianggap penuh.
+    await run('UPDATE admin_sessions SET full = 1 WHERE id_hash = ?', [idHash]);
+    session.full = 1;
+  }
   return { admin, session };
 }
 

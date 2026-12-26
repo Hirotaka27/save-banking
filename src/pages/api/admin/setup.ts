@@ -4,8 +4,6 @@ import {
   adminCount,
   assertAuthConfig,
   createSession,
-  encryptSecret,
-  generateMfaSecret,
   hashPassword,
   isBreachedPassword,
   sessionCookie,
@@ -54,16 +52,15 @@ export const POST: APIRoute = async ({ request }) => {
     const now = nowMs();
     const adminId = newId();
     const passwordHash = await hashPassword(password);
-    const secret = generateMfaSecret();
     await run(
-      `INSERT INTO admins (id, email, password_hash, mfa_secret_enc, mfa_enabled, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 0, ?, ?)`,
-      [adminId, email, passwordHash, encryptSecret(secret), now, now],
+      `INSERT INTO admins (id, email, password_hash, mfa_enabled, created_at, updated_at)
+       VALUES (?, ?, ?, 0, ?, ?)`,
+      [adminId, email, passwordHash, now, now],
     );
     await audit('system', null, 'admin_setup', 'admin', adminId);
 
-    const session = await createSession(adminId, false, request);
-    return redirect('/setup-mfa', { 'Set-Cookie': sessionCookie(session.token, session.maxAgeSec) });
+    const session = await createSession(adminId, true, request);
+    return redirect('/', { 'Set-Cookie': sessionCookie(session.token, session.maxAgeSec) });
   } catch (err) {
     return apiError(err);
   }

@@ -23,7 +23,7 @@ const error = Astro.url.searchParams.get('error');
       <label for="password">Password (min. 12 karakter)</label>
       <input id="password" name="password" type="password" autocomplete="new-password" placeholder="Minimal 12 karakter" required minlength="12" maxlength="128" />
     </div>
-    <button class="btn" type="submit">Buat Admin &amp; Lanjut MFA</button>
+    <button class="btn" type="submit">Buat Admin</button>
   </form>
-  <p class="muted" style="margin-top:1rem">Setup token tersedia di environment server (<code>ADMIN_SETUP_TOKEN</code>). Setelah admin dibuat, MFA (TOTP) wajib diaktifkan.</p>
+  <p class="muted" style="margin-top:1rem">Setup token tersedia di environment server (<code>ADMIN_SETUP_TOKEN</code>). Setelah admin dibuat, kamu langsung masuk dashboard dan login cukup dengan email dan password (tanpa kode MFA).</p>
 </Layout>

@@ -8,7 +8,7 @@ Sistem pembatas pengeluaran harian untuk device keluarga:
 
 ## Fitur backend
 
-- Auth admin: Argon2id, MFA TOTP wajib + backup code, sesi opaque server-side, rotasi sesi, CSRF, rate limit, lockout, audit log.
+- Auth admin: Argon2id, login cukup email + password (tanpa kode MFA), sesi opaque server-side, rotasi sesi, CSRF, rate limit, lockout, audit log.
 - API device: pairing sekali pakai (kode yang sama dipakai web dan mobile; pairing ulang mengganti token lama), token device 256-bit (hash HMAC di DB), heartbeat, minta override, konsumsi override.
 - Aplikasi web pengguna `/app`: pairing via kode admin, catat pengeluaran manual, dashboard sisa limit harian, status terkunci otomatis saat limit habis, reset otomatis 00.00 WIB, riwayat, akun, PWA installable Android/iOS. Sesi memakai cookie `HttpOnly` terenkripsi (token device tidak pernah sampai ke JavaScript).
 - Dashboard admin: daftar device, approve/reject override (timed unlock / 1 transaksi), edit limit, mode blokir (`bounce`/`strict`), jeda, daftar app target (JSON), pairing code, revoke.
@@ -25,7 +25,7 @@ npm run db:init        # default dev: file:local.db
 npm run dev            # atau: npx astro dev --background
 ```
 
-Buka `http://localhost:4321/setup` → buat admin → aktifkan MFA → login → dashboard.
+Buka `http://localhost:4321/setup` → buat admin → langsung masuk dashboard.
 
 Untuk Turso:
 
@@ -97,7 +97,7 @@ Lokal: `npm run db:check` (memakai `.env` atau env yang diexport).
 
 ### Seed admin untuk testing login (Production Turso)
 
-Script ini membuat admin siap-login (password + TOTP + backup code) tanpa lewat UI. Aman: menolak jika sudah ada admin, dan menolak target remote tanpa `SEED_ALLOW_REMOTE=1`.
+Script ini membuat admin siap-login tanpa lewat UI. Login admin cukup dengan email dan password (TOTP tidak diperlukan). Aman: menolak jika sudah ada admin, dan menolak target remote tanpa `SEED_ALLOW_REMOTE=1`.
 
 ```bash
 # 1) pastikan skema sudah ada
@@ -149,7 +149,7 @@ Menu utama:
 - `/requests` Permintaan izin menunggu; keputusan approve/reject dilakukan di halaman terpisah `/requests/[id]`.
 - `/devices` Daftar perangkat. CRUD dipisah: `/devices/new` (tambah), `/devices/[id]` (detail), `/devices/[id]/edit` (edit + limit), `/devices/[id]/pairing` (kode pairing), `/devices/[id]/status` (revoke/aktifkan).
 - `/history` Riwayat terpusat: aktivitas penting (audit), keputusan permintaan izin, keamanan, dan transaksi manual. `/audit` dialihkan ke `/history`.
-- Setup MFA menampilkan QR code untuk dipindai Google Authenticator/aplikasi TOTP, plus tombol salin secret/URI dan tombol buka aplikasi Authenticator. Sukses MFA menampilkan backup code di `/mfa-backup` dengan layout login; kode pairing tampil di halaman pairing dengan layout login.
+- Login admin cukup memakai email dan password; kode MFA tidak diwajibkan. Halaman setup MFA lama tidak lagi dipakai. Kode pairing tampil di halaman pairing dengan layout login.
 - Navigasi memakai sidebar dengan tombol toggle: dapat diciutkan menjadi rail ikon di desktop, dan menjadi drawer dengan overlay di mobile/iOS (aman untuk safe-area dan `100dvh`).
 - Semua tombol salin memakai `/js/clipboard.js` (Clipboard API + fallback `execCommand` untuk Safari/iOS) yang dimuat global dari layout.
 
