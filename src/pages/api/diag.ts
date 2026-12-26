@@ -26,6 +26,12 @@ export const GET: APIRoute = async ({ request }) => {
         : rawUrl.startsWith('file:')
           ? 'local-file'
           : 'unknown';
+    let dbHost = '';
+    try {
+      dbHost = rawUrl ? new URL(rawUrl).host : '';
+    } catch {
+      dbHost = '';
+    }
 
     try {
       const res = await db().execute("SELECT name FROM sqlite_master WHERE type='table'");
@@ -34,6 +40,7 @@ export const GET: APIRoute = async ({ request }) => {
       return json({
         ok: missing.length === 0,
         db_url_kind: urlKind,
+        db_host: dbHost,
         tables,
         missing_tables: missing,
         env: {
